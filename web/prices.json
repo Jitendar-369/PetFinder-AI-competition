@@ -1,0 +1,77 @@
+{
+  "collected": "2026-12-20",
+  "currency": "MYR",
+  "usd": {
+    "myr_per_usd": 4.18,
+    "as_of": "2026-12-16",
+    "note": "Midpoint of the reported Bank Negara Malaysia 5pm closing rate (4.1805 / 4.1855). Read from a search summary, not the page itself.",
+    "url": "https://www.businesstoday.com.my/2026/12/17/foreign-exchange-rates-dec-16-2026/"
+  },
+  "monthly_care": {
+    "dog": 120,
+    "cat": 80,
+    "published": "2025-12-18",
+    "source": "SPCA Kota Kinabalu Animal Sponsorship Programme, reported by Daily Express via Newswav",
+    "url": "https://newswav.com/article/urgent-spca-plea-to-help-sponsor-strays-A2512_NJEaZX",
+    "note": "A sponsorship rate, not an audited cost. The article does not say exactly what it covers.",
+    "shelter_running_cost": {
+      "per_month": 90000,
+      "animals": 310,
+      "covers": "animal food, sterilisation and medical expenses, 15 staff, utilities and other essentials",
+      "note": "About RM290 per animal per month, so sponsorship rates cover well under half."
+    }
+  },
+  "monthly_care_cross_check": {
+    "dog": 88,
+    "published": "2021-06-26",
+    "source": "KL Pooch Resort and Rescue, Sponsor-A-Pooch, reported by Free Malaysia Today",
+    "url": "https://www.freemalaysiatoday.com/category/top-lifestyle/2021/06/26/cant-own-a-dog-how-about-sponsoring-one-instead"
+  },
+  "vet": {
+    "sterilise_cat": 120,
+    "sterilise_dog": 180,
+    "vaccination": 50,
+    "deworming": 5,
+    "published": "2022-11-30",
+    "source": "SPCA Selangor low-cost spay and neuter programme",
+    "url": "https://www.spca.org.my/what-we-do/spay-neuter/",
+    "note": "Low-cost programme prices from 2022, subject to change. RM20 surcharge if in heat or pregnant. Private clinics cost more."
+  },
+  "vet_cross_check": {
+    "sterilise_cat": [80, 120],
+    "sterilise_dog": [180, 200],
+    "first_vaccination_and_deworming_dog": [150, 180],
+    "first_vaccination_and_deworming_cat": 150,
+    "published": "2024-09-28",
+    "source": "Malay Mail",
+    "url": "https://www.malaymail.com/news/malaysia/2024/09/28/what-it-can-cost-to-responsibly-raise-a-furkid-in-malaysia-think-six-figures/148416"
+  },
+  "payment": {
+    "fpx": { "fixed": 1.25, "percent": 0 },
+    "card": { "fixed": 0, "percent": 1.8 },
+    "provider": "Billplz Basic (free plan)",
+    "published": null,
+    "url": "https://main.billplz.com/pricing",
+    "note": "FPX personal banking; Malaysian cards. Undated page, read 2026-12-20. Tax is not mentioned.",
+    "alternatives": [
+      {
+        "provider": "toyyibPay",
+        "fpx": "RM0 for non-profit organisations (Santai, pays out in 10 business days), RM1.00 for others",
+        "card": "1.5%, plus RM100 onboarding and RM100 a year",
+        "url": "https://www.toyyibpay.com/pricing-plans/"
+      },
+      {
+        "provider": "HitPay",
+        "fpx": "RM2.50",
+        "card": "1.2% + RM1",
+        "url": "https://www.hitpayapp.com/my/pricing"
+      },
+      {
+        "provider": "Stripe",
+        "fpx": "3% + RM1",
+        "card": "3% + RM1",
+        "url": "https://stripe.com/en-my/pricing"
+      }
+    ]
+  }
+}

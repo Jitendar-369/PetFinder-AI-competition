@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sponsor an animal: Paw Forward</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<p class="demo-bar"><strong>Demo:</strong> payments are simulated and nobody is charged.</p>
+
+<header class="top">
+  <p class="brand"><a href="index.html">Paw Forward</a></p>
+  <h1 id="title">Loading…</h1>
+  <p class="lead" id="facts"></p>
+</header>
+
+<main id="missing" hidden>
+  <section class="result">
+    <p id="missing-text">This sponsor link is incomplete or damaged. Ask the person who sent it for a new one, or make a page for an animal you are listing.</p>
+    <p><a href="index.html">Check a listing</a></p>
+  </section>
+</main>
+
+<main id="page" class="sponsor" hidden>
+  <section class="result about">
+    <img id="photo" alt="" hidden>
+    <p id="story" class="story"></p>
+    <p id="wait"></p>
+    <p class="note">The person who made this page wrote these details. Nobody has checked them. In a live version, gifts would be held until the rescuer and the animal are confirmed.</p>
+  </section>
+
+  <section class="result pay">
+    <form id="give" class="plain" novalidate>
+      <h2>Choose an amount</h2>
+      <fieldset class="choice">
+        <legend class="sr">Amount</legend>
+        <label><input type="radio" name="amount" value="10"> RM10</label>
+        <label><input type="radio" name="amount" value="20" checked> RM20</label>
+        <label><input type="radio" name="amount" value="50"> RM50</label>
+        <label><input type="radio" name="amount" value="other"> Other</label>
+      </fieldset>
+      <label id="other-row" hidden>Amount in RM <span class="hint">From RM10 to RM1,000</span>
+        <input id="other" type="number" min="10" max="1000" step="1" inputmode="numeric"></label>
+
+      <p class="covers" id="covers" aria-live="polite"></p>
+
+      <fieldset class="choice">
+        <legend>Pay with</legend>
+        <label><input type="radio" name="method" value="fpx" checked> Online banking (FPX)</label>
+        <label><input type="radio" name="method" value="card"> Malaysian card</label>
+      </fieldset>
+
+      <dl class="bill">
+        <div><dt>You give</dt><dd id="bill-gift"></dd></div>
+        <div><dt>Payment fee</dt><dd id="bill-fee"></dd></div>
+        <div class="total"><dt>Goes to care</dt><dd id="bill-net"></dd></div>
+      </dl>
+
+      <p class="error" id="give-error" role="alert" hidden></p>
+      <button type="submit" class="main" id="pay"></button>
+    </form>
+
+    <div id="thanks" class="plain" tabindex="-1" hidden>
+      <h2>Demo payment complete</h2>
+      <p id="thanks-text"></p>
+      <button type="button" class="second" id="again">Choose another amount</button>
+    </div>
+  </section>
+
+  <section class="result share">
+    <h2>Share this page</h2>
+    <div class="buttons">
+      <button type="button" class="second" id="copy">Copy link</button>
+      <button type="button" class="second" id="card">Download card</button>
+    </div>
+    <p class="note" id="share-status" role="status"></p>
+    <p class="note">The link holds the details above, but not the photo. The photo appears only on the device where the page was made, and on the card.</p>
+  </section>
+</main>
+
+<footer>
+  <h2>Where these numbers come from</h2>
+  <p id="rate-note"></p>
+  <p id="fee-note"></p>
+</footer>
+<script type="module" src="sponsor.js"></script>
+</body>
+</html>

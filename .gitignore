@@ -1,0 +1,13 @@
+data/
+outputs/
+__pycache__/
+*.pyc
+kaggle.json
+access_token
+.env
+.ipynb_checkpoints/
+notebooks/model.json
+
+# Private working notes and local settings
+PLAN.md
+.claude/
