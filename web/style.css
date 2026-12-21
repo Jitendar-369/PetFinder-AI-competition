@@ -45,7 +45,7 @@ input[type="radio"] { accent-color: var(--teal); width: 18px; height: 18px; }
 .check { display: flex; gap: 10px; align-items: flex-start; }
 .grid .check input { width: 20px; height: 20px; min-height: 0; margin: 2px 0 0; padding: 0; flex: none; accent-color: var(--teal); }
 .thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
-.thumbs img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; }
+.thumbs img { height: 130px; max-width: 100%; object-fit: cover; border-radius: 8px; }
 
 button { font: inherit; font-weight: 600; min-height: 44px; border-radius: 8px; cursor: pointer; }
 .main { background: var(--teal); color: #fff; border: 0; padding: 12px 20px; }
