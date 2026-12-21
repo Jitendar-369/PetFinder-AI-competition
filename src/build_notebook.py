@@ -48,8 +48,9 @@ This notebook contains the analysis behind each part:
 4. **Browser export:** the model runs on the visitor's device, so there is no prediction server.
 5. **Reuse checks:** can we spot copied photos and stories?
 6. **Costs and funds:** what would have to be true for this to pay its way?
+7. **Photo score:** does looking at the first photo improve the estimate?
 
-It uses only the competition's starter data. Nothing is fetched from PetFinder.my.
+The only data is the competition's starter data. Section 7 also downloads our compressed copy of an openly licensed image model. Nothing is fetched from PetFinder.my.
 """)
 
 code("""
@@ -62,12 +63,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from IPython.display import display
+from joblib import Parallel, delayed
 from PIL import Image, ImageEnhance, ImageOps
 from scipy.sparse import csr_matrix
 from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, brier_score_loss, log_loss, roc_auc_score
-from sklearn.model_selection import StratifiedGroupKFold, StratifiedKFold
+from sklearn.model_selection import GroupKFold, StratifiedGroupKFold, StratifiedKFold
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
@@ -404,12 +406,94 @@ print(pd.DataFrame({"gift (RM)": [5, 10, 20, 50]}).assign(**{"fee share": lambda
 md("""
 The flat fee takes a quarter of an RM5 gift, so the site starts at RM10 and suggests RM20.
 
+## 7. Does looking at the photo help?
+
+Everything above only counts photos. Here a small pretrained image model, DINOv2 (ViT-S/14, Apache 2.0 licence), describes each listing's first photo with 384 numbers. We compressed it to 23 MB so it can run in a visitor's browser ([export code](https://github.com/Jitendar-369/PetFinder-AI-competition/blob/main/src/export_photo_model.py)). It was not trained on this competition's data.
+
+Ridge regression turns the 384 numbers into one **photo score**, which joins the listing details as one more LightGBM input. For training rows, that score comes from an inner split by rescuer, so the trees never see a score fitted on the same animal. Listings without a photo keep the first model.
+
+**Pass mark, set before we saw any photo result:** ROC AUC up by at least 0.01 with the 95% interval above zero, no loss in the funding test, and a model of about 25 MB or less.
+
+Photos are scored one at a time, as the site does, because this compressed model gives slightly different numbers for a batch. This takes several minutes.
+""")
+
+code("""
+import subprocess
+import sys
+import urllib.request
+subprocess.run([sys.executable, "-m", "pip", "install", "-q", "onnxruntime"], check=True)
+MODEL = Path("photo-model.onnx")
+urllib.request.urlretrieve("https://raw.githubusercontent.com/Jitendar-369/PetFinder-AI-competition/03e2a9b819f9eeeb93c6eaee059c7140e2ac1b7a/web/photo-model.onnx", MODEL)
+print(f"{MODEL.stat().st_size / 1e6:.1f} MB")
+""")
+
+code('''
+SIZE = 224
+
+
+''' + copy("export_photo_model.py", "shrink_weights", "shrink", "read") + '''
+
+
+def describe(paths):
+    import onnxruntime as ort
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = 1
+    session = ort.InferenceSession(str(MODEL), options, providers=["CPUExecutionProvider"])
+    return np.stack([session.run(None, {"pixels": read(p)[None].astype(np.float32)})[0][0] for p in paths])
+
+
+photo_paths = [DATA / "train_images" / f"{i}-1.jpg" for i in df["PetID"]]
+has = np.array([p.exists() for p in photo_paths])
+paths = [p for p, ok in zip(photo_paths, has) if ok]
+began = time.time()
+parts = Parallel(n_jobs=-1)(delayed(describe)(paths[i:i + 100]) for i in range(0, len(paths), 100))
+photo = np.zeros((len(df), 384))
+photo[has] = np.concatenate(parts)
+print(f"{len(paths):,} photos described in {(time.time() - began) / 60:.1f} minutes")
+''')
+
+code(copy("photo_score.py", "ALPHAS", "ridge_path", "tidy", "fit_photo_score", "weighted_auc") + '''
+
+
+with_photo, photo_alone = preds["LightGBM"].copy(), np.full(len(y), y.mean())
+for train, valid in folds:
+    rows, seen = train[has[train]], valid[has[valid]]
+    own_score, best = fit_photo_score(photo[rows], y[rows], rescuers[rows])
+    model = fit_lightgbm(x.iloc[rows].assign(PhotoScore=own_score), y[rows])
+    fresh = tidy(ridge_path(photo[rows], y[rows], photo[seen])[:, best])
+    photo_alone[seen] = fresh
+    with_photo[seen] = model.predict_proba(x.iloc[seen].assign(PhotoScore=fresh))[:, 1]
+
+pair = {"details only": preds["LightGBM"], "photo only": photo_alone, "details and photo": with_photo}
+display(pd.DataFrame({m: {"ROC AUC": roc_auc_score(y, q), "top 10% funded": hit_rate(y, q, 0.1), "top 20% funded": hit_rate(y, q, 0.2)}
+                      for m, q in pair.items()}).T.round(3))
+
+old, new = (groups_by_score(y, pair[m]) for m in ("details only", "details and photo"))
+rng = np.random.default_rng(42)
+level, gain = [], []
+for _ in range(1000):
+    weight = np.bincount(rng.integers(owner.max() + 1, size=owner.max() + 1), minlength=owner.max() + 1)[owner]
+    a, b = ([weighted_auc(r, weight), weighted_hit_rate(r, weight, 0.1)] for r in (old, new))
+    level.append(b[0])
+    gain.append(np.subtract(b, a))
+low, high = np.percentile(gain, [2.5, 97.5], axis=0)
+print(f"Details and photo: ROC AUC {roc_auc_score(y, with_photo):.3f}, 95% interval {np.percentile(level, 2.5):.3f} to {np.percentile(level, 97.5):.3f}")
+print(f"Gain in ROC AUC, 95% interval {low[0]:+.3f} to {high[0]:+.3f}")
+print(f"Top 10% funded: {hit_rate(y, preds['LightGBM'], 0.1):.3f} to {hit_rate(y, with_photo, 0.1):.3f}, gain 95% interval {low[1]:+.3f} to {high[1]:+.3f}")
+tenth = pd.qcut(with_photo[has], 10, labels=False)
+check = pd.DataFrame({"predicted": with_photo[has], "actual": y[has]}).groupby(tenth).mean()
+print(f"Largest gap between predicted and actual in any tenth: {(check['predicted'] - check['actual']).abs().max():.3f}")
+''')
+
+md("""
+**What this does and doesn't show.** The photo adds real information about which listings wait. It can't say why: the score mixes the animal's looks, the picture's quality and the setting. So the site uses it for the estimate only, and never tells a rescuer that a different photo would get an animal adopted sooner.
+
 ## Limitations
 
 - **Old listings.** The data is historical, so patterns may have changed. The animals in it are never shown as needing help now.
 - **Patterns, not causes.** Nothing here shows that editing a listing gets an animal adopted sooner.
 - **No donation data.** Whether people give is untested. It needs a real trial.
-- **Photos are counted, not judged.** The model doesn't look at picture quality.
+- **Only the first photo is read.** Listing photos from 2019 may differ from what phones take today.
 - **Rare breeds.** The site warns when a main breed has fewer than 30 past listings.
 """)
 
