@@ -1,7 +1,7 @@
 // Turns a photo into the photo score, on this device. The model downloads only when it is first needed.
 
 export const SIZE = 224;
-export const DOWNLOAD_MB = 38; // photo-model.onnx and the files in vendor
+export const DOWNLOAD_MB = 25; // photo-model.onnx and the files in vendor/, as GitHub Pages compresses them
 const LONG_SIDE = 1024;
 
 function shares(length) {
