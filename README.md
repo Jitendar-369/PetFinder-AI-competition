@@ -28,6 +28,7 @@ You need Python 3.12 or later, Node 22 or later, and the competition data unzipp
 pip install -r requirements.txt
 python src/train_baseline.py      # scores against simple baselines
 python src/analyze.py             # calibration and feature importance
+python src/backtest_funding.py     # do donations reach animals that really wait?
 python src/export_site_data.py    # web/site-data.json
 python src/export_model.py        # web/model.json
 python src/validate_abuse.py      # photo and story matching study

@@ -197,6 +197,32 @@ display(triage.round(3))
 ''')
 
 md("""
+**Would donations reach the right animals?** Suppose donors fund only the listings ranked first. We count how many of those animals really waited over 100 days, and compare the model with rules a shelter could use without one. Every ranking is made on rescuers the method never saw, and intervals come from resampling whole rescuers.
+""")
+
+code(copy("backtest_funding.py", "SHARES", "hit_rate", "groups_by_score", "weighted_hit_rate") + '''
+
+
+rankings = {"no ranking": np.zeros(len(y)), "oldest first": x["Age"].to_numpy(dtype=float), "age group": preds["age only"],
+            "logistic regression": preds["logistic regression"], "LightGBM": preds["LightGBM"]}
+funding = pd.DataFrame({f"top {s:.0%} funded": {m: hit_rate(y, r, s) for m, r in rankings.items()} for s in SHARES})
+display(funding.round(3))
+print(funding.round(3).to_string())
+
+owner = pd.factorize(df["RescuerID"])[0]
+rng = np.random.default_rng(42)
+ranked = {m: groups_by_score(y, rankings[m]) for m in ("LightGBM", "age group", "logistic regression")}
+gains = {(b, s): [] for b in ("age group", "logistic regression") for s in SHARES}
+for _ in range(1000):
+    weight = np.bincount(rng.integers(owner.max() + 1, size=owner.max() + 1), minlength=owner.max() + 1)[owner]
+    rate = {(m, s): weighted_hit_rate(r, weight, s) for m, r in ranked.items() for s in SHARES}
+    for b, s in gains:
+        gains[b, s].append(rate["LightGBM", s] - rate[b, s])
+for (b, s), values in gains.items():
+    print(f"LightGBM minus {b}, top {s:.0%}: 95% interval {np.percentile(values, 2.5):+.3f} to {np.percentile(values, 97.5):+.3f}")
+''')
+
+md("""
 **Reading this.** The model is useful for deciding who to help first, and poor as a verdict on one animal. Even in the highest-risk fifth, about four in ten did not wait over 100 days. The site gives a frequency, not a yes or no, and says it should never decide an animal's care.
 
 **What the model relies on.** We shuffle one column at a time in the held-out folds and record how far ROC AUC falls.
