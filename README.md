@@ -7,6 +7,7 @@ Paw Forward helps rescuers raise money for the dogs and cats likely to wait long
 | Page | Who it's for | What it does |
 |---|---|---|
 | `index.html` | Rescuers | Estimates the risk of waiting over 100 days and lists what to improve in the listing |
+| `browse.html` | Donors | Lists made-up animals, longest expected wait first, and can choose one at random, weighted by risk |
 | `sponsor.html` | Donors | Shows what a gift covers after fees, with a demo checkout, a shareable link and a card |
 | `review.html` | Shelter or platform staff | Flags photos and stories used on more than one sponsor page |
 
@@ -39,6 +40,7 @@ python src/build_notebook.py      # notebooks/paw-forward.ipynb
 
 ```
 node --test tests/sponsor.test.mjs   # fees, care days, sponsor links
+node --test tests/browse.test.mjs    # donor list order, filters and the random choice
 node tests/parity.mjs                # browser model against Python (after export_model.py)
 node --test tests/abuse.test.mjs     # browser matching against Python (after validate_abuse.py)
 ```

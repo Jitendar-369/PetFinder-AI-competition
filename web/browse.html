@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choose an animal to sponsor: Paw Forward</title>
+<meta name="description" content="Browse dogs and cats, starting with those likely to wait longest for a home, and see what a gift would cover.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<p class="demo-bar"><strong>Demo:</strong> these animals are made up, payments are simulated, and nobody is charged.</p>
+
+<header class="top">
+  <p class="brand"><a href="index.html">Paw Forward</a></p>
+  <h1>Choose an animal to sponsor</h1>
+  <p class="lead">The animals likely to wait longest for a home come first. Their food and vet bills go on for longer.</p>
+</header>
+
+<main class="browse">
+  <form id="filters" class="filters">
+    <fieldset class="choice">
+      <legend>Show</legend>
+      <label><input type="radio" name="type" value="0" checked> All</label>
+      <label><input type="radio" name="type" value="1"> Dogs</label>
+      <label><input type="radio" name="type" value="2"> Cats</label>
+    </fieldset>
+    <label>State <select id="state"><option value="">All states</option></select></label>
+    <button type="button" class="main" id="pick" disabled>Choose one for me</button>
+  </form>
+  <p class="note" id="count" role="status">Loading…</p>
+  <ol id="animals" class="animals"></ol>
+</main>
+
+<footer>
+  <h2>How the order works</h2>
+  <p>The same model that rescuers use estimates each animal's chance of waiting more than 100 days, from details such as age, breed and number of photos. In tests on past listings, 66% of the animals it ranked in the top tenth really did wait that long, against 40% when choosing by age. It is often wrong about a single animal.</p>
+  <p>If everyone gave to the first animal, the others would get nothing. "Choose one for me" picks at random from the animals shown. The longer an animal is likely to wait, the better its chance of being picked.</p>
+  <p>Care days use a shelter's published sponsorship rate, after the payment fee. That isn't the full cost of care. Each sponsor page gives the source.</p>
+  <h2>Listing an animal</h2>
+  <p>Rescuers can <a href="index.html">check a listing and make a sponsor page</a>. In a live version, a page would appear here after staff had confirmed the rescuer and the animal. That step isn't built.</p>
+</footer>
+<script type="module" src="browse.js"></script>
+</body>
+</html>
