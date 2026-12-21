@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Paw Forward: find the animals likely to wait longest</title>
@@ -58,9 +58,11 @@
 
     <h2>The listing</h2>
     <div class="grid">
-      <label class="wide">Photos <span class="hint">Photos stay on this device. Only the number of photos is used, not what they show.</span>
+      <label class="wide">Photos <span class="hint">Photos stay on this device.</span>
         <input id="files" type="file" accept="image/*" multiple></label>
       <div class="thumbs wide" id="thumbs" hidden></div>
+      <label class="wide check" id="look-row" hidden><input type="checkbox" id="look" checked>
+        <span>Use the first photo in the estimate <span class="hint" id="look-hint"></span></span></label>
       <label>Number of photos <input name="PhotoAmt" type="number" min="0" max="30" step="1" value="0" inputmode="numeric" required></label>
       <label>Number of videos <input name="VideoAmt" type="number" min="0" max="8" step="1" value="0" inputmode="numeric" required></label>
       <label>Adoption fee in RM <input name="Fee" type="number" min="0" max="3000" step="1" value="0" inputmode="numeric" required></label>
@@ -82,6 +84,7 @@
       <h2 id="band"></h2>
       <div class="dots" id="dots" role="img"></div>
       <p class="reading" id="reading"></p>
+      <p class="note" id="photo-note" role="status" hidden></p>
       <p class="note" id="rare" hidden></p>
       <h3>Listing checklist</h3>
       <ul id="checklist"></ul>
@@ -98,6 +101,7 @@
 <footer>
   <h2>How to read the estimate</h2>
   <p>The model learned from 14,993 past PetFinder.my listings shared for a Kaggle competition. It looks for patterns such as age, breed and number of photos. In testing on rescuers it had never seen, 59% of the animals it ranked in the highest-risk fifth did wait over 100 days, compared with 28% overall. It is wrong often enough that it should never decide an animal's care.</p>
+  <p>If you add photos, a second model also looks at the first one. That made the ranking better in the same test. It can't say what makes a photo work, and it doesn't check that the picture shows an animal, so use a clear photo of the animal you are listing.</p>
   <p>Always record health details truthfully, even if the estimate rises. Sterilised animals waited longer in these listings, which doesn't mean sterilising an animal makes it wait.</p>
   <p>Everything runs in your browser. What you enter is not sent to us. If you make a sponsor page, its link contains the animal's details, so anyone with the link can read them. This is an independent hackathon project, not a PetFinder.my service.</p>
   <p><a href="review.html">Payout review for staff</a></p>

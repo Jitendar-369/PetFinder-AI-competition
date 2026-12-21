@@ -111,7 +111,7 @@ function showPage(model, site) {
 
   $("story").textContent = story;
   $("story").hidden = !story;
-  const risk = predictRisk(model, toValues(model, animal));
+  const risk = predictRisk(model, toValues(model, { ...animal, PhotoScore: page.photoScore }));
   $("wait").hidden = risk < site.bands[0];
   $("wait").textContent =
     `Of 100 similar past listings, about ${Math.round(risk * 100)} waited more than 100 days for a home. Sponsorship helps pay for care during the wait.`;
@@ -191,7 +191,7 @@ try {
   prices = priceData;
   page = decodeLink(location.hash, model.features, site);
   if (page) {
-    showPage(model, site);
+    showPage(page.photoScore === null ? model : await load("photo-trees.json"), site);
   } else {
     $("title").textContent = "No animal to show";
     $("missing").hidden = false;

@@ -46,3 +46,10 @@ test("text helpers", () => {
   assert.deepEqual([0, 1, 18, 24, 35].map(ageText),
     ["under a month old", "1 month old", "18 months old", "2 years old", "2 years old"]);
 });
+
+test("a photo score travels in the link", () => {
+  const link = encodeLink(features, dog, "Kopi", "", 0.312);
+  assert.equal(decodeLink(link, features, site).photoScore, 0.312);
+  assert.equal(decodeLink(encodeLink(features, dog, "Kopi", ""), features, site).photoScore, null);
+  for (const bad of ["1001", "-1", "", "x"]) assert.equal(decodeLink(link.replace("p=312", `p=${bad}`), features, site), null, bad);
+});

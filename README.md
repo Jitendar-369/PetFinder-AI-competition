@@ -6,7 +6,7 @@ Paw Forward helps rescuers raise money for the dogs and cats likely to wait long
 
 | Page | Who it's for | What it does |
 |---|---|---|
-| `index.html` | Rescuers | Estimates the risk of waiting over 100 days and lists what to improve in the listing |
+| `index.html` | Rescuers | Estimates the risk of waiting over 100 days, from the details and the first photo, and lists what to improve in the listing |
 | `browse.html` | Donors | Lists made-up animals, longest expected wait first, and can choose one at random, weighted by risk |
 | `sponsor.html` | Donors | Shows what a gift covers after fees, with a demo checkout, a shareable link and a card |
 | `review.html` | Shelter or platform staff | Flags photos and stories used on more than one sponsor page |
@@ -36,12 +36,24 @@ python src/validate_abuse.py      # photo and story matching study
 python src/build_notebook.py      # notebooks/paw-forward.ipynb
 ```
 
+The photo model is a compressed copy of DINOv2 (ViT-S/14), made by `src/export_photo_model.py` on Kaggle. To retrain what sits on top of it:
+
+```
+python src/shrink_photos.py            # photos at 224 x 224, about 2 GB in outputs/
+node src/score_photos.mjs 9            # describe each photo with the browser's own engine (20 minutes)
+python src/photo_score.py              # test on unseen rescuers
+python src/photo_score.py --export     # web/photo-trees.json
+```
+
+`src/photo_embeddings.py` and `src/compare_photo_models.py` hold the first comparison of four image models.
+
 ## Tests
 
 ```
 node --test tests/sponsor.test.mjs   # fees, care days, sponsor links
 node --test tests/browse.test.mjs    # donor list order, filters and the random choice
 node tests/parity.mjs                # browser model against Python (after export_model.py)
+node tests/photo-parity.mjs          # photo scoring against Python (needs decoded photos in outputs/photo_pixels)
 node --test tests/abuse.test.mjs     # browser matching against Python (after validate_abuse.py)
 ```
 
@@ -59,4 +71,4 @@ This project was built with help from Claude, an AI assistant.
 
 ## Licence
 
-Code: MIT, see `LICENSE`. The competition data keeps its own terms.
+Code: MIT, see `LICENSE`. The photo model and the software that runs it have their own licences, in `web/vendor/LICENSES.txt`. The competition data keeps its own terms.

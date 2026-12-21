@@ -1,6 +1,7 @@
 import { predictRisk, textFeatures, toValues } from "./model.js";
 import { buildChecklist } from "./checklist.js";
 import { encodeLink } from "./sponsor-core.js";
+import { DOWNLOAD_MB, modelReady, photoScore } from "./photo.js";
 
 const $ = (id) => document.getElementById(id);
 const form = $("form");
@@ -12,6 +13,9 @@ let model;
 let site;
 let thumbUrls = [];
 let checked; // the link for the last checked listing
+let turn = 0; // goes up when the form changes, so a slow photo can't overwrite a newer result
+let photoModel;
+const photoScores = new WeakMap();
 
 const load = async (path) => {
   const response = await fetch(path);
@@ -124,6 +128,37 @@ function show(animal, risk) {
   $("fund").hidden = false;
 }
 
+const firstPhoto = () => [...$("files").files].find((file) => file.type.startsWith("image/"));
+
+function photoNote(text) {
+  $("photo-note").textContent = text;
+  $("photo-note").hidden = !text;
+}
+
+// Shows the estimate from the details first, then again once the photo has been read.
+async function addPhoto(animal, file, before) {
+  const mine = ++turn;
+  $("fund").hidden = true;
+  photoNote(modelReady() ? "Reading the photo…" : `Reading the photo. The first time downloads about ${DOWNLOAD_MB} MB…`);
+  await new Promise((resolve) => setTimeout(resolve, 50)); // lets the page draw first
+  let note;
+  try {
+    photoModel ??= await load("photo-trees.json");
+    if (!photoScores.has(file)) photoScores.set(file, await photoScore(file, photoModel.photo));
+    if (mine !== turn) return;
+    const score = photoScores.get(file);
+    checked = encodeLink(model.features, animal, field("Name").value, field("Description").value, score);
+    show(animal, predictRisk(photoModel, toValues(photoModel, { ...animal, PhotoScore: score })));
+    note = `This includes the first photo. From the details alone, it would be ${Math.round(before * 100)}.`;
+  } catch (error) {
+    console.error(error);
+    if (mine !== turn) return;
+    $("fund").hidden = false;
+    note = "The photo couldn't be read, so this uses only the details.";
+  }
+  photoNote(note);
+}
+
 function clearError() {
   $("error").hidden = true;
   form.querySelectorAll("[aria-invalid]").forEach((el) => el.removeAttribute("aria-invalid"));
@@ -144,12 +179,18 @@ form.addEventListener("submit", (event) => {
   }
   const animal = readAnimal();
   checked = encodeLink(model.features, animal, field("Name").value, field("Description").value);
-  show(animal, predictRisk(model, toValues(model, animal)));
+  const risk = predictRisk(model, toValues(model, animal));
+  turn += 1;
+  photoNote("");
+  show(animal, risk);
+  if (firstPhoto() && $("look").checked) addPhoto(animal, firstPhoto(), risk);
   $("result").focus({ preventScroll: true });
   if (matchMedia("(max-width: 899px)").matches) $("result").scrollIntoView();
 });
 
 form.addEventListener("input", (event) => {
+  turn += 1;
+  if ($("photo-note").textContent.startsWith("Reading")) photoNote("");
   if (event.target.name === "Type") fillBreeds();
   clearError();
   if (!$("filled").hidden) {
@@ -163,6 +204,7 @@ function clearThumbs() {
   thumbUrls = [];
   $("thumbs").replaceChildren();
   $("thumbs").hidden = true;
+  $("look-row").hidden = true;
 }
 
 $("files").addEventListener("change", () => {
@@ -177,6 +219,7 @@ $("files").addEventListener("change", () => {
     $("thumbs").append(image);
   }
   $("thumbs").hidden = images.length === 0;
+  $("look-row").hidden = images.length === 0;
 });
 
 // Re-encoding also drops hidden photo data such as the location it was taken.
@@ -195,7 +238,7 @@ async function smallPhoto(file) {
 
 $("sponsor").addEventListener("click", async () => {
   const hash = checked;
-  const file = [...$("files").files].find((f) => f.type.startsWith("image/"));
+  const file = firstPhoto();
   try {
     sessionStorage.removeItem("sponsor-photo");
     if (file) sessionStorage.setItem("sponsor-photo", JSON.stringify({ hash, photo: await smallPhoto(file) }));
@@ -218,6 +261,9 @@ $("sample").addEventListener("click", () => {
   for (const [name, value] of Object.entries(sample)) field(name).value = value;
   form.requestSubmit();
 });
+
+$("look").checked = !navigator.connection?.saveData;
+$("look-hint").textContent = `Downloads about ${DOWNLOAD_MB} MB the first time. The photo is not uploaded.`;
 
 try {
   [model, site] = await Promise.all([load("model.json"), load("site-data.json")]);

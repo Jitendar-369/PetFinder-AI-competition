@@ -31,9 +31,11 @@ export function shorten(text, limit = STORY_LIMIT) {
 }
 
 // The whole page lives in the part of the link after "#", which browsers don't send to the server.
-export function encodeLink(features, animal, name, story) {
+// photoScore is the number from photo.js, or null when no photo was read.
+export function encodeLink(features, animal, name, story, photoScore = null) {
   const params = new URLSearchParams({ a: features.map((f) => animal[f]).join("_"), s: shorten(story) });
   if (animal.HasName) params.set("n", name.trim());
+  if (photoScore !== null) params.set("p", Math.round(photoScore * 1000));
   return `#${params}`;
 }
 
@@ -50,8 +52,12 @@ export function decodeLink(hash, features, site) {
     [1, 2].includes(animal.Type) && animal.Age <= 255 && animal.Quantity >= 1 && animal.Quantity <= 20;
   if (!inRange || !breed || breed.type !== animal.Type || !state) return null;
 
+  const photo = params.get("p");
+  if (photo !== null && !(/^\d{1,4}$/.test(photo) && Number(photo) <= 1000)) return null;
+
   return {
     animal,
+    photoScore: photo === null ? null : Number(photo) / 1000,
     breed: breed.name,
     state: state.name,
     name: shorten(params.get("n") ?? "", 80),
