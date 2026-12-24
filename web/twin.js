@@ -24,7 +24,19 @@ const make = (tag, props = {}, ...children) => {
 
 const picture = ({ id }) => `twins/${id}.jpg`;
 const facts = ({ breed, Age, state }) => `${breed}, ${ageText(Age)}, ${state}`;
-const sponsorPage = ({ id }) => `sponsor.html#x=${id}`;
+
+// The sponsor page shows the photo in this tab only. Anyone who opens a shared link gets a drawing.
+function keepPhoto(animal) {
+  try {
+    sessionStorage.setItem("sponsor-photo", JSON.stringify({ hash: `#x=${animal.id}`, photo: picture(animal) }));
+  } catch (error) {
+    console.warn("The sponsor page will open with a drawing.", error);
+  }
+}
+
+const sponsorLink = (animal) => ({
+  textContent: `Sponsor ${animal.name}`, href: `sponsor.html#x=${animal.id}`, onclick: () => keepPhoto(animal),
+});
 
 function problem(text) {
   $("error").textContent = text;
@@ -79,14 +91,14 @@ function show(type) {
   $("closest").textContent =
     `${twin.name} is the closest match of ${others.length + 1} ${type === 1 ? "dogs" : "cats"}. ${facts(twin)}.`;
   $("covers").textContent = `RM${SUGGESTED} covers ${daysText(gift.days)} of care, at a shelter's sponsorship rate`;
-  Object.assign($("sponsor"), { textContent: `Sponsor ${twin.name}`, href: sponsorPage(twin) });
+  Object.assign($("sponsor"), sponsorLink(twin));
   $("alike").replaceChildren(...others.slice(0, MORE).map((animal) =>
     make("li", {},
       make("img", { className: "face", src: picture(animal), alt: `Photo of ${animal.name}` }),
       make("div", {},
         make("h4", { textContent: animal.name }),
         make("p", { className: "note", textContent: facts(animal) }),
-        make("a", { className: "second button", href: sponsorPage(animal), textContent: `Sponsor ${animal.name}` })))));
+        make("a", { className: "second button", ...sponsorLink(animal) })))));
   $("empty").hidden = true;
   $("filled").hidden = false;
 }

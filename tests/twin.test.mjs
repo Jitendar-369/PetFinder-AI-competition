@@ -44,7 +44,8 @@ test("the example animals hold only what the page shows", { skip }, () => {
   for (const type of [1, 2]) assert.equal(data.animals.filter(({ Type }) => Type === type).length, 14); // as twin.html says
   for (const key of ["id", "name"]) assert.equal(new Set(data.animals.map((a) => a[key])).size, 28, key);
   for (const animal of data.animals) {
-    assert.deepEqual(Object.keys(animal), ["id", "name", "Type", "Age", "breed", "state", "base", "weights"]);
+    assert.deepEqual(Object.keys(animal), ["id", "name", "Type", "Age", "coat", "breed", "state", "base", "weights"]);
+    assert.ok(animal.coat.length === 2 && animal.coat[0] >= 1 && animal.coat.every((c) => c >= 0 && c <= 7), animal.id);
     assert.equal(animal.weights.length, 384);
     assert.ok(site.breeds.some(({ name, type }) => name === animal.breed && type === animal.Type), animal.breed);
     assert.ok(site.states.some(({ name }) => name === animal.state), animal.state);

@@ -200,6 +200,7 @@ def main():
     df, first, other, own = load(csv)
     unseen = df["unseen"].to_numpy()
     copy = copies(own)
+    np.save(OUT / "twin_copies.npy", copy)  # make_twins.py leaves them out too
     print(f"{copy.sum()} of {len(own)} other photos are near copies of the first photo and are left out")
 
     tables, report = {}, {}

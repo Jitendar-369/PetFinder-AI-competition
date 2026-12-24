@@ -1,3 +1,4 @@
+import { drawing } from "./drawing.js";
 import { predictRisk, toValues } from "./model.js";
 import { ageText, breakdown, callName, daysText, decodeLink, MAX_GIFT, MIN_GIFT } from "./sponsor-core.js";
 
@@ -17,23 +18,26 @@ const load = async (path) => {
 
 const link = (text, href) => Object.assign(document.createElement("a"), { textContent: text, href });
 
-// The photo is handed over by index.html in this tab only.
+// The photo is handed over by index.html or twin.html in this tab only.
 function savedPhoto() {
   try {
     const saved = JSON.parse(sessionStorage.getItem("sponsor-photo"));
-    return saved?.hash === location.hash && saved.photo.startsWith("data:image/jpeg;base64,") ? saved.photo : null;
+    return saved?.hash === location.hash && /^(data:image\/jpeg;base64,|twins\/)/.test(saved.photo) ? saved.photo : null;
   } catch {
     return null;
   }
 }
 
 // The past listings on twin.html have their own file, so their links hold only an id.
+// PetFinder.my's photos can be shown on this site but not shared, so the card and a shared link get a drawing.
 async function loadExample(id) {
   const { animals } = await load("twins/animals.json");
   const found = animals.find((animal) => animal.id === id);
   if (!found) return null;
-  const { name, breed, state, Type, Age } = found;
-  return { example: id, animal: { Type, Age, Quantity: 1 }, name, breed, state, story: "", photoScore: null };
+  const { name, breed, state, Type, Age, coat: [Color1, Color2] } = found;
+  const animal = { Type, Age, Color1, Color2, Quantity: 1 };
+  const picture = drawing(animal, animals.indexOf(found)).toDataURL("image/jpeg", 0.85);
+  return { example: true, drawing: picture, animal, name, breed, state, story: "", photoScore: null };
 }
 
 function currentGift() {
@@ -75,7 +79,7 @@ async function drawCard() {
   const margin = 72;
   const canvas = Object.assign(document.createElement("canvas"), { width: size, height: size });
   const ctx = canvas.getContext("2d");
-  const photo = savedPhoto();
+  const photo = page.drawing ?? savedPhoto();
   ctx.fillStyle = "#e9f0f5";
   ctx.fillRect(0, 0, size, size);
 
@@ -104,7 +108,7 @@ async function drawCard() {
   line(`RM20 covers ${careText(gift)}`, 60, 48, 600, "#0b6262");
   line("At a shelter's sponsorship rate, after payment fees", 0, 32, 400, "#4b5d70");
   y = size - 48;
-  const label = page.example ? "Paw Forward demo with a past listing." : "Paw Forward hackathon demo.";
+  const label = page.example ? "Paw Forward demo with a past PetFinder.my listing." : "Paw Forward hackathon demo.";
   line(`${label} No real payments.`, 0, 30, 400, "#4b5d70");
   return new Promise((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No image"))), "image/png"));
@@ -113,6 +117,7 @@ async function drawCard() {
 function showPage(model, site) {
   const { animal, breed, state, story } = page;
   const who = callName(page);
+  const photo = savedPhoto();
   const species = animal.Type === 1 ? "dog" : "cat";
   document.title = `Sponsor ${who}: Paw Forward`;
   $("title").textContent = `Sponsor ${who}`;
@@ -126,8 +131,8 @@ function showPage(model, site) {
     $("wait").textContent = `After 100 days online, ${who} hadn't been adopted.`;
     $("estimate-note").hidden = true;
     $("source-note").textContent =
-      `The photo and details come from a past PetFinder.my listing, shared for a Kaggle competition. A gift here wouldn't reach ${who}.`;
-    $("share-note").textContent = "The card leaves out the photo. PetFinder.my's photos can be shown here, but not downloaded.";
+      `The ${photo ? "photo and " : ""}details come from a past PetFinder.my listing, shared for a Kaggle competition. A gift here wouldn't reach ${who}.`;
+    $("share-note").textContent = "The link and the card show a drawing, because PetFinder.my's photos can't be shared.";
   } else {
     const risk = predictRisk(model, toValues(model, { ...animal, PhotoScore: page.photoScore }));
     $("wait").hidden = risk < site.bands[0];
@@ -135,11 +140,10 @@ function showPage(model, site) {
       `Of 100 similar past listings, about ${Math.round(risk * 100)} waited more than 100 days for a home. Sponsorship helps pay for care during the wait.`;
   }
 
-  const photo = page.example ? `twins/${page.example}.jpg` : savedPhoto();
-  if (photo) {
-    $("photo").src = photo;
-    $("photo").alt = `Photo of ${who}`;
-    $("photo").className = page.example ? "face" : "";
+  if (photo || page.drawing) {
+    $("photo").src = photo ?? page.drawing;
+    $("photo").alt = `${photo ? "Photo" : "Drawing"} of ${who}`;
+    $("photo").className = photo && page.example ? "face" : "";
     $("photo").hidden = false;
   }
 

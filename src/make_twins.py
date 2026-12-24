@@ -1,9 +1,10 @@
 """Makes web/twins for twin.html: small copies of a few listing photos, and what the page needs to compare a photo.
 
-The photos belong to PetFinder.my. The site may show them with credit but not offer them for download, so web/twins
-stays out of Git. All of these animals come from the half of rescuers that the matching was not fitted on.
+The photos belong to PetFinder.my. The site may show them with credit but not let visitors download or share them, so
+web/twins stays out of Git, and cards and shared links use a drawing. All of these animals come from the half of
+rescuers that the matching was not fitted on.
 
-python src/make_twins.py    # about a minute, after validate_twins.py --prepare and score_photos.mjs
+python src/make_twins.py    # about a minute, after validate_twins.py
 """
 
 import argparse
@@ -18,24 +19,27 @@ from PIL import Image
 from export_photo_model import read
 from train_baseline import find_train_csv
 from validate_abuse import distance, fingerprint
-from validate_twins import COPY, LOWEST, ON_PAGE, OUT, breed_averages, copies, fit_matcher, fit_type, load, numbers, unit
+from validate_twins import COPY, LOWEST, ON_PAGE, OUT, breed_averages, fit_matcher, fit_type, load, numbers, unit
 
 SITE = Path("web")
 SIDE = 400
 
 # Chosen by eye among named, healthy animals that weren't adopted in 100 days. No people and no readable text.
-# After each listing: the square to keep, as left, top and side.
+# After each listing: the square to keep, as left, top and side, and two coat colours for the drawing, by their ids in
+# site-data.json. The colours are by eye too, because some listings are wrong: one calls a ginger kitten white.
 CATS = {
-    "8b86fd668": (0, 10, 360), "4059df1bf": (0, 95, 360), "767907867": (95, 0, 300), "6eb6c99b4": (0, 100, 300),
-    "4b31d7b1e": (0, 40, 360), "0822db812": (75, 0, 480), "ae7f59170": (80, 0, 300), "bce639e60": (5, 65, 285),
-    "aa7dc1913": (0, 40, 345), "08e8e74c3": (0, 140, 290), "d5b9cbf05": (10, 0, 427), "3e3743dc7": (0, 0, 480),
-    "62955be50": (0, 75, 290), "d4af42055": (40, 0, 300),
+    "8b86fd668": ((0, 10, 360), (6, 5)), "4059df1bf": ((0, 95, 360), (3, 7)), "767907867": ((95, 0, 300), (1, 0)),
+    "6eb6c99b4": ((0, 100, 300), (7, 0)), "4b31d7b1e": ((0, 40, 360), (1, 7)), "0822db812": ((75, 0, 480), (3, 5)),
+    "ae7f59170": ((80, 0, 300), (7, 6)), "bce639e60": ((5, 65, 285), (3, 5)), "aa7dc1913": ((0, 40, 345), (6, 5)),
+    "08e8e74c3": ((0, 140, 290), (4, 5)), "d5b9cbf05": ((10, 0, 427), (7, 6)), "3e3743dc7": ((0, 0, 480), (1, 3)),
+    "62955be50": ((0, 75, 290), (6, 0)), "d4af42055": ((40, 0, 300), (6, 7)),
 }
 DOGS = {
-    "e315452b5": (0, 55, 320), "8e5356302": (0, 50, 360), "f83c963d2": (0, 20, 423), "092c46fdd": (20, 50, 320),
-    "ea4c18b67": (30, 60, 330), "1bc9bf272": (0, 30, 360), "53fba6573": (35, 90, 240), "6ac7e0c51": (190, 40, 370),
-    "61dc8345a": (170, 0, 430), "b6492d3b1": (0, 90, 360), "63e212498": (110, 50, 520), "29aa0b74b": (35, 0, 480),
-    "ef14861df": (150, 90, 430), "f665c5189": (85, 0, 424),
+    "e315452b5": ((0, 55, 320), (4, 5)), "8e5356302": ((0, 50, 360), (1, 3)), "f83c963d2": ((0, 20, 423), (7, 5)),
+    "092c46fdd": ((20, 50, 320), (1, 0)), "ea4c18b67": ((30, 60, 330), (7, 0)), "1bc9bf272": ((0, 30, 360), (1, 3)),
+    "53fba6573": ((35, 90, 240), (1, 7)), "6ac7e0c51": ((190, 40, 370), (4, 5)), "61dc8345a": ((170, 0, 430), (4, 5)),
+    "b6492d3b1": ((0, 90, 360), (3, 0)), "63e212498": ((110, 50, 520), (7, 0)), "29aa0b74b": ((35, 0, 480), (7, 1)),
+    "ef14861df": ((150, 90, 430), (1, 3)), "f665c5189": ((85, 0, 424), (5, 0)),
 }
 SAMPLES = {"cat": ("cfe66604e", (30, 0, 300)), "dog": ("290c3cd9e", (0, 10, 360))}  # for visitors without a photo
 
@@ -70,7 +74,7 @@ def main():
     csv = find_train_csv(parser.parse_args().data)
     photos = csv.parent.parent / "train_images"
     df, first, other, own = load(csv)
-    copy = copies(own)
+    copy = np.load(OUT / "twin_copies.npy")
     listing = df.set_index("PetID")
     site = json.loads((SITE / "site-data.json").read_text(encoding="utf-8"))
     breed, state = ({item["id"]: item["name"] for item in site[key]} for key in ("breeds", "states"))
@@ -83,9 +87,9 @@ def main():
     folder.mkdir(exist_ok=True)
     groups = {"cat": (2, CATS), "dog": (1, DOGS)}
     pictures, checks = {}, {}
-    for species, (_, squares) in groups.items():
-        assert len(squares) == ON_PAGE
-        for i, (pet, square) in enumerate(squares.items(), 1):
+    for species, (_, chosen) in groups.items():
+        assert len(chosen) == ON_PAGE
+        for i, (pet, (square, _)) in enumerate(chosen.items(), 1):
             pictures[f"{species}-{i:02}"] = small_copy(photos / f"{pet}-1.jpg", square, folder / f"{species}-{i:02}.jpg")
             original = fingerprint(Image.open(photos / f"{pet}-1.jpg"))
             for file in sorted(photos.glob(f"{pet}-*.jpg")):
@@ -97,7 +101,7 @@ def main():
     seen = describe("twin_example", pictures | checks)
 
     ranked = {}
-    for species, (type_, squares) in groups.items():
+    for species, (type_, chosen) in groups.items():
         # Likeness is the cosine between two photos after the fitted step. For one photo, its length is the same
         # against every animal, so each animal needs only 384 weights and a base to rank them.
         mean, step = fit_matcher(type_, df, first, own, other, copy)
@@ -106,9 +110,9 @@ def main():
         weights = np.round(weights * 999 / np.abs(weights).max())
         ranked[species] = [{
             "id": f"{species}-{i:02}", "name": listing["Name"][pet].strip(), "Type": type_, "Age": int(listing["Age"][pet]),
-            "breed": breed[listing["Breed1"][pet]], "state": state[listing["State"][pet]],
+            "coat": coat, "breed": breed[listing["Breed1"][pet]], "state": state[listing["State"][pet]],
             "base": round(float(-mean @ w)), "weights": whole(w),
-        } for i, (pet, w) in enumerate(zip(squares, weights), 1)]
+        } for i, ((pet, (_, coat)), w) in enumerate(zip(chosen.items(), weights), 1)]
 
     base, weights = fit_type(df, first)
     kinds = breed_averages(df, first)
