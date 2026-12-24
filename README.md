@@ -23,7 +23,7 @@ Then open http://localhost:5173. Any static host can serve the `web` folder.
 
 ## Rebuild the model
 
-You need Python 3.12 or later, Node 22 or later, and the competition data unzipped into `data/`. The data is not included here, and its licence does not allow sharing it.
+You need Python 3.12 or later, Node 22 or later, and the competition data unzipped into `data/`. The data is past listings from PetFinder.my, shared for the competition. It is not included here, and its licence does not allow sharing it.
 
 ```
 pip install -r requirements.txt
@@ -46,6 +46,21 @@ python src/photo_score.py --export     # web/photo-trees.json
 ```
 
 `src/photo_embeddings.py` and `src/compare_photo_models.py` hold the first comparison of four image models.
+
+## Retrain on new listings
+
+1. Replace the competition files in `data/` with new ones that keep the same names and columns: `train/train.csv`, the breed, colour and state label files, and `train_images/`. `AdoptionSpeed` must be 4 for animals not adopted after 100 days.
+2. Run the commands above in order, then the tests below.
+3. Update the test results quoted at the bottom of `index.html` and `browse.html`.
+4. Put the `web` folder on any static host.
+
+DINOv2 itself never needs retraining. Only the photo score and the two LightGBM models are fitted again. The trained files are:
+
+- `web/model.json`: the model for details only
+- `web/photo-trees.json`: the photo score, and the model that uses it
+- `web/photo-model.onnx`: the compressed DINOv2
+
+Everything needed to run or retrain them is open source.
 
 ## Tests
 
