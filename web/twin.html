@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noimageindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find your pet's twin: Paw Forward</title>
+<meta name="description" content="Add a photo of your cat or dog, meet the animal that looks most like it, and sponsor its care.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<p class="demo-bar"><strong>Demo:</strong> these are past listings, not up for adoption now. Payments are simulated.</p>
+
+<header class="top">
+  <p class="brand"><a href="index.html">Paw Forward</a></p>
+  <h1>Find your pet's twin</h1>
+  <p class="lead">Add a photo of your cat or dog. You'll meet the animal that looks most like it, and you can sponsor its care.</p>
+</header>
+
+<main class="twin">
+  <section class="result">
+    <form id="find" class="plain" novalidate>
+      <h2>Your pet</h2>
+      <div class="grid">
+        <label class="wide">Photo <span class="hint">Your photo stays on this device.</span>
+          <input id="file" type="file" accept="image/*"></label>
+      </div>
+      <img id="mine" class="face" alt="" hidden>
+      <p class="error" id="error" role="alert" hidden></p>
+      <button type="submit" class="main" id="go" disabled>Loading…</button>
+      <div id="wait" hidden>
+        <p id="wait-text" role="status"></p>
+        <progress id="bar" max="1" value="0" aria-label="Download"></progress>
+      </div>
+      <p class="note" id="size"></p>
+    </form>
+    <div id="samples" hidden>
+      <p class="note">No photo handy? Try one of these.</p>
+      <div class="buttons" id="sample-list"></div>
+    </div>
+  </section>
+
+  <section class="result" id="result" tabindex="-1">
+    <div id="empty">
+      <h2>One of these could be the twin</h2>
+      <ul class="faces" id="faces"></ul>
+    </div>
+    <div id="filled" hidden>
+      <div class="form-head">
+        <h2 id="meet"></h2>
+        <fieldset class="choice" id="type">
+          <legend class="sr">Match with</legend>
+          <label><input type="radio" name="type" value="2"> Cats</label>
+          <label><input type="radio" name="type" value="1"> Dogs</label>
+        </fieldset>
+      </div>
+      <div class="pair">
+        <figure><img id="pair-mine" class="face" alt=""><figcaption id="mine-name"></figcaption></figure>
+        <figure><img id="pair-twin" class="face" alt=""><figcaption id="twin-name"></figcaption></figure>
+      </div>
+      <p id="closest"></p>
+      <p class="covers" id="covers"></p>
+      <p><a class="main button" id="sponsor"></a></p>
+      <h3>Next closest matches</h3>
+      <ul class="alike" id="alike"></ul>
+    </div>
+    <p class="note">Photos: PetFinder.my</p>
+  </section>
+</main>
+
+<footer>
+  <h2>How the matching works</h2>
+  <p>A photo model describes your photo with 384 numbers. The page compares them with each example animal of the same species and shows the closest. This was tested on 4,144 past listings from rescuers the matching had never seen, with two photos of each animal. It matched the second photo to the right animal out of 14 in 89% of tests. Guessing would manage 7%, and comparing colours alone 49%.</p>
+  <p>Finding a look-alike is harder than recognising the same animal. The closest match from another rescuer had the same main colour about half the time, against 31% by chance. With only 14 cats and 14 dogs here, some pets won't have a close match.</p>
+  <h2>About these animals</h2>
+  <p>The photos and details come from past PetFinder.my listings, shared for a Kaggle competition. They are here only to show how this page works. None of these animals was adopted in its first 100 days online. They aren't up for adoption now, and a gift here wouldn't reach them.</p>
+  <p>In a live version, the page would search animals that need sponsors today.</p>
+  <p><a href="browse.html">Browse animals to sponsor</a></p>
+</footer>
+<script type="module" src="twin.js"></script>
+</body>
+</html>

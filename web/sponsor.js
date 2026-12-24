@@ -27,6 +27,15 @@ function savedPhoto() {
   }
 }
 
+// The past listings on twin.html have their own file, so their links hold only an id.
+async function loadExample(id) {
+  const { animals } = await load("twins/animals.json");
+  const found = animals.find((animal) => animal.id === id);
+  if (!found) return null;
+  const { name, breed, state, Type, Age } = found;
+  return { example: id, animal: { Type, Age, Quantity: 1 }, name, breed, state, story: "", photoScore: null };
+}
+
 function currentGift() {
   const choice = give.elements.amount.value;
   const amount = choice === "other" ? $("other").valueAsNumber : Number(choice);
@@ -95,7 +104,8 @@ async function drawCard() {
   line(`RM20 covers ${careText(gift)}`, 60, 48, 600, "#0b6262");
   line("At a shelter's sponsorship rate, after payment fees", 0, 32, 400, "#4b5d70");
   y = size - 48;
-  line("Paw Forward hackathon demo. No real payments.", 0, 30, 400, "#4b5d70");
+  const label = page.example ? "Paw Forward demo with a past listing." : "Paw Forward hackathon demo.";
+  line(`${label} No real payments.`, 0, 30, 400, "#4b5d70");
   return new Promise((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No image"))), "image/png"));
 }
@@ -111,15 +121,25 @@ function showPage(model, site) {
 
   $("story").textContent = story;
   $("story").hidden = !story;
-  const risk = predictRisk(model, toValues(model, { ...animal, PhotoScore: page.photoScore }));
-  $("wait").hidden = risk < site.bands[0];
-  $("wait").textContent =
-    `Of 100 similar past listings, about ${Math.round(risk * 100)} waited more than 100 days for a home. Sponsorship helps pay for care during the wait.`;
+  if (page.example) {
+    $("demo").textContent = `${who} is a past listing, not up for adoption now. Payments are simulated.`;
+    $("wait").textContent = `After 100 days online, ${who} hadn't been adopted.`;
+    $("estimate-note").hidden = true;
+    $("source-note").textContent =
+      `The photo and details come from a past PetFinder.my listing, shared for a Kaggle competition. A gift here wouldn't reach ${who}.`;
+    $("share-note").textContent = "The card leaves out the photo. PetFinder.my's photos can be shown here, but not downloaded.";
+  } else {
+    const risk = predictRisk(model, toValues(model, { ...animal, PhotoScore: page.photoScore }));
+    $("wait").hidden = risk < site.bands[0];
+    $("wait").textContent =
+      `Of 100 similar past listings, about ${Math.round(risk * 100)} waited more than 100 days for a home. Sponsorship helps pay for care during the wait.`;
+  }
 
-  const photo = savedPhoto();
+  const photo = page.example ? `twins/${page.example}.jpg` : savedPhoto();
   if (photo) {
     $("photo").src = photo;
     $("photo").alt = `Photo of ${who}`;
+    $("photo").className = page.example ? "face" : "";
     $("photo").hidden = false;
   }
 
@@ -150,8 +170,9 @@ give.addEventListener("submit", (event) => {
     $("other").focus();
     return;
   }
+  const who = page.example ? "the animal" : callName(page);
   $("thanks-text").textContent =
-    `No money moved. In a live version, ${rm(gift.net)} of your RM${gift.amount} would go to ${callName(page)}'s care: ${careText(gift)}.`;
+    `No money moved. In a live version, ${rm(gift.net)} of your RM${gift.amount} would go to ${who}'s care: ${careText(gift)}.`;
   give.hidden = true;
   $("thanks").hidden = false;
   $("thanks").focus();
@@ -189,7 +210,8 @@ addEventListener("hashchange", () => location.reload());
 try {
   const [model, site, priceData] = await Promise.all(["model.json", "site-data.json", "prices.json"].map(load));
   prices = priceData;
-  page = decodeLink(location.hash, model.features, site);
+  const example = new URLSearchParams(location.hash.slice(1)).get("x");
+  page = example ? await loadExample(example) : decodeLink(location.hash, model.features, site);
   if (page) {
     showPage(page.photoScore === null ? model : await load("photo-trees.json"), site);
   } else {

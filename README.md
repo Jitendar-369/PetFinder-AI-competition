@@ -8,6 +8,7 @@ Paw Forward helps rescuers raise money for the dogs and cats likely to wait long
 |---|---|---|
 | `index.html` | Rescuers | Estimates the risk of waiting over 100 days, from the details and the first photo, and lists what to improve in the listing |
 | `browse.html` | Donors | Lists made-up animals, longest expected wait first, and can choose one at random, weighted by risk |
+| `twin.html` | Donors | Finds the example animals that look most like a photo of the visitor's own pet |
 | `sponsor.html` | Donors | Shows what a gift covers after fees, with a demo checkout, a shareable link and a card |
 | `review.html` | Shelter or platform staff | Flags photos and stories used on more than one sponsor page |
 
@@ -45,19 +46,30 @@ python src/photo_score.py              # test on unseen rescuers
 python src/photo_score.py --export     # web/photo-trees.json
 ```
 
+The twin page compares a photo with 28 past listings. Their photos belong to PetFinder.my, so `web/twins` is not in this repository. Without it, the page says that the animals couldn't load. To test the matching and make the folder:
+
+```
+python src/validate_twins.py --prepare    # one more photo of each animal, 1.3 GB in outputs/
+node src/score_photos.mjs 5 twin_photo    # describe them (20 minutes)
+python src/validate_twins.py              # test on unseen rescuers
+python src/make_twins.py                  # web/twins
+```
+
 `src/photo_embeddings.py` and `src/compare_photo_models.py` hold the first comparison of four image models.
 
 ## Retrain on new listings
 
 1. Replace the competition files in `data/` with new ones that keep the same names and columns: `train/train.csv`, the breed, colour and state label files, and `train_images/`. `AdoptionSpeed` must be 4 for animals not adopted after 100 days.
-2. Run the commands above in order, then the tests below.
-3. Update the test results quoted at the bottom of `index.html` and `browse.html`.
-4. Put the `web` folder on any static host.
+2. Choose new example animals for the twin page, at the top of `src/make_twins.py`.
+3. Run the commands above in order, then the tests below.
+4. Update the test results quoted at the bottom of `index.html`, `browse.html` and `twin.html`.
+5. Put the `web` folder on any static host.
 
-DINOv2 itself never needs retraining. Only the photo score and the two LightGBM models are fitted again. The trained files are:
+DINOv2 itself never needs retraining. Only the photo score, the two LightGBM models and the twin matching are fitted again. The trained files are:
 
 - `web/model.json`: the model for details only
 - `web/photo-trees.json`: the photo score, and the model that uses it
+- `web/twins/animals.json`: the twin matching and its example animals, not in this repository
 - `web/photo-model.onnx`: the compressed DINOv2
 
 Everything needed to run or retrain them is open source.
@@ -67,6 +79,7 @@ Everything needed to run or retrain them is open source.
 ```
 node --test tests/sponsor.test.mjs   # fees, care days, sponsor links
 node --test tests/browse.test.mjs    # donor list order, filters and the random choice
+node --test tests/twin.test.mjs      # twin matching, and the example animals if web/twins is there
 node tests/parity.mjs                # browser model against Python (after export_model.py)
 node tests/photo-parity.mjs          # photo scoring against Python (needs decoded photos in outputs/photo_pixels)
 node --test tests/abuse.test.mjs     # browser matching against Python (after validate_abuse.py)
@@ -78,6 +91,7 @@ node --test tests/abuse.test.mjs     # browser matching against Python (after va
 - Nobody verifies rescuers. A live version would need identity checks and payment against receipts.
 - Reuse checks miss mirrored and heavily cropped photos, and any fake with its own photo and story.
 - People opening a shared sponsor link don't see the photo, because photos are never uploaded.
+- The twin page has only 14 cats and 14 dogs, so some pets won't have a close match.
 - There is no donation data, so how many people would give is an assumption.
 
 Price sources and dates are in `web/prices.json`. The method and results are in `notebooks/paw-forward.ipynb`.
@@ -86,4 +100,4 @@ This project was built with help from Claude, an AI assistant.
 
 ## Licence
 
-Code: MIT, see `LICENSE`. The photo model and the software that runs it have their own licences, in `web/vendor/LICENSES.txt`. The competition data keeps its own terms.
+Code: MIT, see `LICENSE`. The photo model and the software that runs it have their own licences, in `web/vendor/LICENSES.txt`. The competition data, including the photos on the twin page, keeps its own terms.

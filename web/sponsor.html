@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<p class="demo-bar"><strong>Demo:</strong> payments are simulated and nobody is charged.</p>
+<p class="demo-bar"><strong>Demo:</strong> <span id="demo">payments are simulated and nobody is charged.</span></p>
 
 <header class="top">
   <p class="brand"><a href="index.html">Paw Forward</a></p>
@@ -31,7 +31,7 @@
     <img id="photo" alt="" hidden>
     <p id="story" class="story"></p>
     <p id="wait"></p>
-    <p class="note">The person who made this page wrote these details. Nobody has checked them. In a live version, gifts would be held until the rescuer and the animal are confirmed.</p>
+    <p class="note" id="source-note">The person who made this page wrote these details. Nobody has checked them. In a live version, gifts would be held until the rescuer and the animal are confirmed.</p>
   </section>
 
   <section class="result pay">
@@ -80,7 +80,7 @@
       <button type="button" class="second" id="card">Download card</button>
     </div>
     <p class="note" id="share-status" role="status"></p>
-    <p class="note">The link holds the details above, but not the photo. The photo appears only on the device where the page was made, and on the card.</p>
+    <p class="note" id="share-note">The link holds the details above, but not the photo. The photo appears only on the device where the page was made, and on the card.</p>
   </section>
 </main>
 
@@ -88,7 +88,7 @@
   <h2>Where these numbers come from</h2>
   <p id="rate-note"></p>
   <p id="fee-note"></p>
-  <p>The waiting estimate comes from a model trained on past PetFinder.my listings, shared for a Kaggle competition.</p>
+  <p id="estimate-note">The waiting estimate comes from a model trained on past PetFinder.my listings, shared for a Kaggle competition.</p>
 </footer>
 <script type="module" src="sponsor.js"></script>
 </body>

@@ -1,7 +1,8 @@
-// Turns a photo into the photo score, on this device. The model downloads only when it is first needed.
+// Describes a photo with 384 numbers, on this device. The model downloads only when it is first needed.
 
 export const SIZE = 224;
 export const DOWNLOAD_MB = 25; // photo-model.onnx and the files in vendor/, as GitHub Pages compresses them
+export const MODEL_BYTES = 23210604; // photo-model.onnx on its own, for the progress bar
 const LONG_SIDE = 1024;
 
 function shares(length) {
@@ -48,12 +49,27 @@ let loading;
 let ready = false;
 export const modelReady = () => ready;
 
-function loadModel() {
+// onProgress gets the share downloaded so far, from 0 to 1.
+async function downloadModel(onProgress) {
+  const response = await fetch(new URL("./photo-model.onnx", import.meta.url));
+  if (!response.ok) throw new Error(`photo-model.onnx: ${response.status}`);
+  let bytes = 0;
+  const counter = new TransformStream({
+    transform(part, out) {
+      bytes += part.length;
+      onProgress(Math.min(1, bytes / MODEL_BYTES));
+      out.enqueue(part);
+    },
+  });
+  return new Uint8Array(await new Response(response.body.pipeThrough(counter)).arrayBuffer());
+}
+
+function loadModel(onProgress) {
   loading ??= (async () => {
-    const ort = await import("./vendor/ort.wasm.min.mjs");
+    const [ort, bytes] = await Promise.all([import("./vendor/ort.wasm.min.mjs"), downloadModel(onProgress)]);
     ort.env.wasm.numThreads = 1;
     ort.env.wasm.wasmPaths = new URL("./vendor/", import.meta.url).href;
-    const session = await ort.InferenceSession.create(new URL("./photo-model.onnx", import.meta.url).href);
+    const session = await ort.InferenceSession.create(bytes);
     ready = true;
     return { ort, session };
   })();
@@ -61,7 +77,8 @@ function loadModel() {
   return loading;
 }
 
-async function readPixels(file) {
+// Fails if the browser can't open the file as a picture.
+export async function readPixels(file) {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, LONG_SIDE / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
@@ -77,9 +94,10 @@ async function readPixels(file) {
   return shrink(data, width, height);
 }
 
-export async function photoScore(file, head) {
-  const pixels = await readPixels(file);
-  const { ort, session } = await loadModel();
+export async function describe(pixels, onProgress = () => {}) {
+  const { ort, session } = await loadModel(onProgress);
   const { features } = await session.run({ pixels: new ort.Tensor("float32", pixels, [1, SIZE, SIZE, 3]) });
-  return scoreFrom(features.data, head);
+  return features.data;
 }
+
+export const photoScore = async (file, head) => scoreFrom(await describe(await readPixels(file)), head);

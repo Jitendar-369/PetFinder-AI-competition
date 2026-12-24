@@ -12,3 +12,6 @@ notebooks/model.json
 PLAN.md
 .claude/
 submission/
+
+# PetFinder.my photos and details for twin.html, made by src/make_twins.py
+web/twins/
