@@ -1,4 +1,5 @@
 import { findReuse, photoBits, textGrams } from "./abuse.js";
+import { drawing } from "./drawing.js";
 import { ageText, callName, decodeLink, encodeLink } from "./sponsor-core.js";
 
 const $ = (id) => document.getElementById(id);
@@ -129,38 +130,9 @@ $("clear").addEventListener("click", () => {
   $("link").focus();
 });
 
-// Made-up drawings, so no real animal or listing appears in the demo.
-function drawing(body, background, side, { light = 1, indoors = false } = {}) {
-  const canvas = make("canvas", { width: 640, height: 480 });
-  const ctx = canvas.getContext("2d");
-  ctx.filter = `brightness(${light})`;
-  const sky = ctx.createLinearGradient(0, 0, 640 * side, 480);
-  sky.addColorStop(0, background[0]);
-  sky.addColorStop(1, background[1]);
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, 640, 480);
-  if (indoors) {
-    for (let i = 0; i < 8; i++) {
-      ctx.fillStyle = i % 2 ? background[0] : background[1];
-      ctx.fillRect(i * 80, 0, 80, 330);
-      ctx.fillRect(560 - i * 80, 330, 80, 150);
-    }
-  }
-  const x = 320 + 110 * (side - 0.5);
-  ctx.fillStyle = body;
-  for (const [dx, dy, rx, ry] of [[0, 140, 130, 150], [0, -20, 95, 85], [-80, -90, 32, 60], [80, -90, 32, 60]]) {
-    ctx.beginPath();
-    ctx.ellipse(x + dx, 240 + dy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.fillStyle = "#14181c";
-  for (const [dx, dy, r] of [[-34, -35, 10], [34, -35, 10], [0, 5, 14]]) {
-    ctx.beginPath();
-    ctx.arc(x + dx, 240 + dy, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", light === 1 ? 0.9 : 0.5));
-}
+// Made-up dogs, so no real animal or listing appears in the demo.
+const dog = (Color1, Color2, scene, options, quality = 0.9) => new Promise((resolve) =>
+  drawing({ Type: 1, Quantity: 1, Color1, Color2 }, scene, options).toBlob(resolve, "image/jpeg", quality));
 
 $("batch").addEventListener("click", async () => {
   if (!site) return;
@@ -175,13 +147,13 @@ $("batch").addEventListener("click", async () => {
   const sabah = site.states.find((s) => s.name === "Sabah").id;
   const story = "Found beside the main road with a hurt leg. Gentle with children and slowly learning to walk on a lead. Needs food and one more vet visit.";
   const pages = [
-    ["Kopi", { Age: 24 }, story, await drawing("#7a4b25", ["#dfe9c8", "#86a36a"], 0.3)],
+    ["Kopi", { Age: 24 }, story, await dog(2, 7, 2)], // as on browse.html
     ["Bintang", { Age: 18, State: sabah }, "Sweet brown boy who loves everyone he meets. Please help us pay for his food this month while he waits.",
-      await drawing("#7a4b25", ["#dfe9c8", "#86a36a"], 0.3, { light: 1.25 })],
+      await dog(2, 7, 2, { light: 1.25 }, 0.5)],
     ["Milo", { Age: 9, State: sabah }, story.replace("main road", "market").replace("children", "other dogs"),
-      await drawing("#d8c3a0", ["#3c5878", "#b9cbe0"], 0.9)],
+      await dog(5, 3, 0, { flip: true, at: [250, 235, 1.1] })],
     ["Suria", { Age: 36 }, "Retired guard dog, calm and house trained. Likes naps in the sun, boiled chicken and short evening walks.",
-      await drawing("#2e2b2a", ["#f0c9a0", "#a8613f"], 0.6, { indoors: true })],
+      await dog(1, 2, 1, { at: [430, 270, 0.85] })],
   ];
   for (const [name, details, text, photo] of pages) {
     await addPage(encodeLink(features, { ...base, ...details }, name, text), photo);
