@@ -45,8 +45,8 @@
 
   <section class="result" id="result" tabindex="-1">
     <div id="empty">
-      <h2>One of these could be the twin</h2>
-      <ul class="faces" id="faces"></ul>
+      <h2>50 cats and 50 dogs. Who's the twin?</h2>
+      <div class="faces" id="faces"></div>
     </div>
     <div id="filled" hidden>
       <div class="form-head">
@@ -57,14 +57,14 @@
           <label><input type="radio" name="type" value="1"> Dogs</label>
         </fieldset>
       </div>
-      <div class="pair">
+      <div class="pair" id="pair">
         <figure><img id="pair-mine" class="face" alt=""><figcaption id="mine-name"></figcaption></figure>
         <figure><img id="pair-twin" class="face" alt=""><figcaption id="twin-name"></figcaption></figure>
       </div>
       <p id="closest"></p>
       <p class="covers" id="covers"></p>
-      <p><a class="main button" id="sponsor"></a></p>
-      <h3>Next closest matches</h3>
+      <p id="gift"><a class="main button" id="sponsor"></a></p>
+      <h3 id="next"></h3>
       <ul class="alike" id="alike"></ul>
     </div>
     <p class="note">Photos: PetFinder.my</p>
@@ -73,8 +73,8 @@
 
 <footer>
   <h2>How the matching works</h2>
-  <p>A photo model describes your photo with 384 numbers. The page compares them with each example animal of the same species and shows the closest. This was tested on 4,144 past listings from rescuers the matching had never seen, with two photos of each animal. It matched the second photo to the right animal out of 14 in 89% of tests. Guessing would manage 7%, and comparing colours alone 49%.</p>
-  <p>Finding a look-alike is harder than recognising the same animal. The closest match from another rescuer had the same listed main colour about half the time, against 31% by chance. With only 14 cats and 14 dogs here, some pets won't have a close match.</p>
+  <p>A photo model describes your photo with 384 numbers. The page compares them with each example animal of the same species and shows the closest. This was tested on 4,144 past listings from rescuers the matching had never seen, with two photos of each animal. It matched the second photo to the right animal out of 50 in 80% of tests. Guessing would manage 2%, and comparing colours alone 39%.</p>
+  <p>Finding a look-alike is harder than recognising the same animal. The closest match from another rescuer had the same listed main colour about half the time, against 31% by chance. When no animal here is close enough, the page says so. That happened with 4% of 5,302 other past listings.</p>
   <h2>About these animals</h2>
   <p>The photos and details come from past PetFinder.my listings, shared for a Kaggle competition. They are here only to show how this page works. None of these animals was adopted in its first 100 days online. They aren't up for adoption now, and a gift here wouldn't reach them.</p>
   <p>In a live version, the page would search animals that need sponsors today.</p>

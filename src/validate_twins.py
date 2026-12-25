@@ -27,9 +27,13 @@ from validate_abuse import distance, fingerprint
 
 OUT = Path("outputs")
 SPECIES = {"dogs": 1, "cats": 2}
-ON_PAGE = 14  # example animals of each species on twin.html
+ON_PAGE = 50  # example animals of each species on twin.html
 COPY = 40  # review.html calls photos this close the same picture
 LOWEST = 0.2  # twin.html finds no cat or dog in a photo less like every breed average than this
+# Below this likeness, twin.html says there's no close twin. Claude compared the photos of 197 pairs of pets with the
+# scores hidden. Below 0.3, 1 of 39 pairs looked alike and 10 not at all. From 0.3 to 0.4, 16 of 53 looked alike and
+# 10 not at all. Above 0.6, 13 of 14 looked alike.
+CLOSE = 0.3
 
 
 def prepare(csv):

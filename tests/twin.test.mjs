@@ -8,15 +8,20 @@ import { findTwins, guessType, showsPet } from "../web/twin-core.js";
 const at = (name) => new URL(`../web/${name}`, import.meta.url);
 const read = (name) => JSON.parse(readFileSync(at(name)));
 
+const pack = (...numbers) => btoa(String.fromCharCode(...Uint8Array.from(numbers)));
+
 test("the most alike animal of the same species comes first", () => {
-  const animals = [
-    { id: "cat far", Type: 2, base: 0, weights: [0, 1] },
-    { id: "dog", Type: 1, base: 50, weights: [9, 9] },
-    { id: "cat near", Type: 2, base: 0, weights: [3, 0] },
-    { id: "cat between", Type: 2, base: 2, weights: [0, 0] },
-  ];
-  assert.deepEqual(findTwins([1, 1], animals, 2).map(({ id }) => id), ["cat near", "cat between", "cat far"]);
-  assert.deepEqual(findTwins(Float32Array.of(1, 1), animals, 1).map(({ id }) => id), ["dog"]);
+  const animals = ["far", "dog", "same", "between"].map((id) => ({ id }));
+  // This step takes 1 from the first number, and doubles and flips the second.
+  const cats = {
+    bases: [-1, 0], scales: [0.01, 0.02], step: [pack(100, 0), pack(0, -100)],
+    points: { far: pack(-30, 40), same: pack(60, -80), between: pack(100, 0) },
+  };
+  for (const numbers of [[4, 2], Float32Array.of(4, 2)]) { // the step makes this 3, -4
+    const found = findTwins(numbers, animals, cats);
+    assert.deepEqual(found.map(({ animal }) => animal.id), ["same", "between", "far"]);
+    for (const [i, likeness] of [1, 0.6, -1].entries()) assert.ok(Math.abs(found[i].likeness - likeness) < 1e-6);
+  }
 });
 
 test("cat or dog", () => {
@@ -37,25 +42,29 @@ test("the progress bar knows how big the model is", () => {
 
 // The photos aren't in the repository, so these run only after src/make_twins.py.
 const skip = !existsSync(at("twins/animals.json")) && "web/twins isn't here";
-const data = skip ? null : read("twins/animals.json");
+const { animals } = skip ? {} : read("twins/animals.json");
+const matching = skip ? null : read("twins/matching.json");
 
 test("the example animals hold only what the page shows", { skip }, () => {
   const site = read("site-data.json");
-  for (const type of [1, 2]) assert.equal(data.animals.filter(({ Type }) => Type === type).length, 14); // as twin.html says
-  for (const key of ["id", "name"]) assert.equal(new Set(data.animals.map((a) => a[key])).size, 28, key);
-  for (const animal of data.animals) {
-    assert.deepEqual(Object.keys(animal), ["id", "name", "Type", "Age", "coat", "breed", "state", "base", "weights"]);
+  for (const type of [1, 2]) {
+    const ids = animals.filter(({ Type }) => Type === type).map(({ id }) => id);
+    assert.equal(ids.length, 50); // as twin.html says
+    assert.deepEqual(Object.keys(matching.match[type].points), ids);
+  }
+  for (const key of ["id", "name"]) assert.equal(new Set(animals.map((a) => a[key].toLowerCase())).size, 100, key);
+  for (const animal of animals) {
+    assert.deepEqual(Object.keys(animal), ["id", "name", "Type", "Age", "coat", "breed", "state"]);
     assert.ok(animal.coat.length === 2 && animal.coat[0] >= 1 && animal.coat.every((c) => c >= 0 && c <= 7), animal.id);
-    assert.equal(animal.weights.length, 384);
     assert.ok(site.breeds.some(({ name, type }) => name === animal.breed && type === animal.Type), animal.breed);
     assert.ok(site.states.some(({ name }) => name === animal.state), animal.state);
   }
 });
 
 test("the example photos are small and carry no hidden data", { skip }, () => {
-  for (const { id } of [...data.animals, ...data.samples]) {
+  for (const id of ["all", ...[...animals, ...matching.samples].map((animal) => animal.id)]) {
     const photo = readFileSync(at(`twins/${id}.jpg`));
-    assert.ok(photo.length < 60000, id);
+    assert.ok(photo.length < (id === "all" ? 300000 : 60000), id);
     let position = 2;
     for (let marker; (marker = photo[position + 1]) !== 0xda; position += 2 + photo.readUInt16BE(position + 2)) {
       assert.equal(photo[position], 0xff, id);
@@ -65,10 +74,13 @@ test("the example photos are small and carry no hidden data", { skip }, () => {
   }
 });
 
-test("each sample photo finds animals of its own species", { skip }, () => {
-  for (const { Type, numbers } of data.samples) {
+test("each sample photo finds the close twin that src/make_twins.py found", { skip }, () => {
+  for (const { Type, numbers, twin, likeness } of matching.samples) {
     assert.equal(numbers.length, 384);
-    assert.ok(showsPet(numbers, data));
-    assert.equal(guessType(numbers, data.type), Type);
+    assert.ok(showsPet(numbers, matching));
+    assert.equal(guessType(numbers, matching.type), Type);
+    const [first] = findTwins(numbers, animals, matching.match[Type]);
+    assert.equal(first.animal.id, twin);
+    assert.ok(Math.abs(first.likeness - likeness) < 0.01 && likeness >= matching.close, `${twin} ${first.likeness}`);
   }
 });

@@ -153,18 +153,21 @@ progress { display: block; width: 100%; height: 12px; margin-top: 8px; appearanc
 progress::-webkit-progress-bar { background: var(--dot); }
 progress::-webkit-progress-value { background: var(--teal); }
 progress::-moz-progress-bar { background: var(--teal); }
-.faces, .alike { list-style: none; margin: 0; padding: 0; display: grid; }
-.faces { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.faces { overflow: hidden; aspect-ratio: 1; }
+.faces:empty { display: none; }
+.faces img { display: block; width: 100%; }
+@media (max-width: 600px) { .faces img { width: 200%; } } /* phones show a quarter of it, so faces aren't tiny */
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .pair figure { margin: 0; min-width: 0; }
 .pair figcaption { margin-top: 6px; font-weight: 600; text-align: center; }
-.alike { gap: 16px; }
+.pair.alone { grid-template-columns: 112px; } /* above the nearest matches, at their size */
+.pair.alone figure + figure { display: none; }
+.alike { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
 .alike li { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 16px; align-items: center; }
 .alike h4 { margin: 0; font-size: 1rem; }
 .alike .button { margin-top: 8px; padding: 8px 16px; }
 .twin .result > .note { margin-top: 16px; }
 @media (min-width: 900px) {
   .twin { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
-  .faces { grid-template-columns: repeat(7, 1fr); }
   .twin .result { position: static; max-height: none; }
 }

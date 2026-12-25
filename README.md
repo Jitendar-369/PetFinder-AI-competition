@@ -46,7 +46,7 @@ python src/photo_score.py              # test on unseen rescuers
 python src/photo_score.py --export     # web/photo-trees.json
 ```
 
-The twin page compares a photo with 28 past listings. Their photos belong to PetFinder.my, so `web/twins` is not in this repository. Without it, the page says that the animals couldn't load. To test the matching and make the folder:
+The twin page compares a photo with 100 past listings: 50 cats and 50 dogs. Their photos belong to PetFinder.my, so `web/twins` is not in this repository. Without it, the page says that the animals couldn't load. To test the matching and make the folder:
 
 ```
 python src/validate_twins.py --prepare    # one more photo of each animal, 1.3 GB in outputs/
@@ -55,12 +55,14 @@ python src/validate_twins.py              # test on unseen rescuers
 python src/make_twins.py                  # web/twins
 ```
 
+When no animal is close enough, the page says "No close twin yet". The line is `CLOSE` in `src/validate_twins.py`. To set it, Claude compared the photos of 197 pairs of pets with the scores hidden. Below the line, 1 of 39 pairs looked alike.
+
 `src/photo_embeddings.py` and `src/compare_photo_models.py` hold the first comparison of four image models.
 
 ## Retrain on new listings
 
 1. Replace the competition files in `data/` with new ones that keep the same names and columns: `train/train.csv`, the breed, colour and state label files, and `train_images/`. `AdoptionSpeed` must be 4 for animals not adopted after 100 days.
-2. Choose new example animals for the twin page, at the top of `src/make_twins.py`.
+2. Choose new example animals for the twin page, at the top of `src/make_twins.py`, and check that `CLOSE` still suits them.
 3. Run the commands above in order, then the tests below.
 4. Update the test results quoted at the bottom of `index.html`, `browse.html` and `twin.html`.
 5. Put the `web` folder on any static host.
@@ -69,7 +71,7 @@ DINOv2 itself never needs retraining. Only the photo score, the two LightGBM mod
 
 - `web/model.json`: the model for details only
 - `web/photo-trees.json`: the photo score, and the model that uses it
-- `web/twins/animals.json`: the twin matching and its example animals, not in this repository
+- `web/twins/matching.json`: the twin matching, not in this repository
 - `web/photo-model.onnx`: the compressed DINOv2
 
 Everything needed to run or retrain them is open source.
@@ -91,7 +93,7 @@ node --test tests/abuse.test.mjs     # browser matching against Python (after va
 - Nobody verifies rescuers. A live version would need identity checks and payment against receipts.
 - Reuse checks miss mirrored and heavily cropped photos, and any fake with its own photo and story.
 - People opening a shared sponsor link don't see the photo, because photos are never uploaded.
-- The twin page has only 14 cats and 14 dogs, so some pets won't have a close match.
+- The twin page has only 50 cats and 50 dogs. About 1 pet in 25 has no close match, and the page says so.
 - There is no donation data, so how many people would give is an assumption.
 
 Price sources and dates are in `web/prices.json`. The method and results are in `notebooks/paw-forward.ipynb`.

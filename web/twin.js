@@ -6,7 +6,8 @@ const $ = (id) => document.getElementById(id);
 const SUGGESTED = 20;
 const MORE = 3;
 
-let data;
+let animals;
+let matching;
 let prices;
 let photo = null; // the photo on show: { url, label, file, numbers }
 
@@ -80,19 +81,30 @@ async function read(file) {
 }
 
 function show(type) {
-  const [twin, ...others] = findTwins(photo.numbers, data.animals, type);
+  const found = findTwins(photo.numbers, animals, matching.match[type]);
+  const [{ animal: twin, likeness }] = found;
+  const close = likeness >= matching.close;
+  const group = `${found.length} ${type === 1 ? "dogs" : "cats"}`;
   const gift = breakdown(SUGGESTED, "fpx", { Type: type, Quantity: 1 }, prices);
   document.querySelector(`#type [value="${type}"]`).checked = true;
-  $("meet").textContent = `Meet ${twin.name}`;
   Object.assign($("pair-mine"), { src: photo.url, alt: photo.label });
   $("mine-name").textContent = photo.label;
-  Object.assign($("pair-twin"), { src: picture(twin), alt: `Photo of ${twin.name}` });
-  $("twin-name").textContent = twin.name;
-  $("closest").textContent =
-    `${twin.name} is the closest match of ${others.length + 1} ${type === 1 ? "dogs" : "cats"}. ${facts(twin)}.`;
+  $("pair").classList.toggle("alone", !close);
+  $("gift").hidden = !close;
+  if (close) {
+    $("meet").textContent = `Meet ${twin.name}`;
+    Object.assign($("pair-twin"), { src: picture(twin), alt: `Photo of ${twin.name}` });
+    $("twin-name").textContent = twin.name;
+    $("closest").textContent = `${twin.name} is the closest match of ${group}. ${facts(twin)}.`;
+    Object.assign($("sponsor"), sponsorLink(twin));
+  } else {
+    $("meet").textContent = "No close twin yet";
+    $("closest").textContent =
+      `None of the ${group} here looks much like this pet. Try another photo, or choose one of the nearest.`;
+  }
   $("covers").textContent = `RM${SUGGESTED} covers ${daysText(gift.days)} of care, at a shelter's sponsorship rate`;
-  Object.assign($("sponsor"), sponsorLink(twin));
-  $("alike").replaceChildren(...others.slice(0, MORE).map((animal) =>
+  $("next").textContent = close ? "Next closest matches" : "Nearest matches";
+  $("alike").replaceChildren(...found.slice(close ? 1 : 0).slice(0, MORE).map(({ animal }) =>
     make("li", {},
       make("img", { className: "face", src: picture(animal), alt: `Photo of ${animal.name}` }),
       make("div", {},
@@ -104,7 +116,7 @@ function show(type) {
 }
 
 async function find() {
-  if (!data) return;
+  if (!matching) return;
   if (!photo) {
     problem("Choose a photo of your pet first.");
     $("file").focus();
@@ -122,11 +134,11 @@ async function find() {
       current.numbers = await read(current.file);
     }
     if (current !== photo) return;
-    if (!showsPet(current.numbers, data)) {
+    if (!showsPet(current.numbers, matching)) {
       problem("No cat or dog found in this photo. Try one where your pet fills more of the picture.");
       return;
     }
-    show(guessType(current.numbers, data.type));
+    show(guessType(current.numbers, matching.type));
     $("result").focus({ preventScroll: true });
     const { top } = $("result").getBoundingClientRect();
     if (top < 0 || top > innerHeight / 2) $("result").scrollIntoView();
@@ -158,10 +170,9 @@ $("type").addEventListener("change", (event) => show(Number(event.target.value))
 $("size").textContent = `Downloads about ${DOWNLOAD_MB} MB the first time.`;
 
 try {
-  [data, prices] = await Promise.all(["twins/animals.json", "prices.json"].map(load));
-  $("faces").append(...data.animals.map((animal) =>
-    make("li", {}, make("img", { className: "face", loading: "lazy", src: picture(animal), alt: animal.name }))));
-  $("sample-list").append(...data.samples.map((sample) => {
+  [{ animals }, matching, prices] = await Promise.all(["twins/animals.json", "twins/matching.json", "prices.json"].map(load));
+  $("faces").append(make("img", { src: "twins/all.jpg", alt: "Small photos of 50 cats and 50 dogs" }));
+  $("sample-list").append(...matching.samples.map((sample) => {
     const label = sample.Type === 1 ? "Sample dog" : "Sample cat";
     const button = make("button", { type: "button", className: "second" },
       make("img", { className: "face", src: picture(sample), alt: "" }), label);
