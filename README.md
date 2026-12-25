@@ -46,13 +46,20 @@ python src/photo_score.py              # test on unseen rescuers
 python src/photo_score.py --export     # web/photo-trees.json
 ```
 
-The twin page compares a photo with 100 past listings: 50 cats and 50 dogs. Their photos belong to PetFinder.my, so `web/twins` is not in this repository. Without it, the page says that the animals couldn't load. To test the matching and make the folder:
+The twin page compares a photo with 100 past listings: 50 cats and 50 dogs. Their photos belong to PetFinder.my and may not be offered for download, so `web/twins` is not in this repository. Without it, the page says that the animals couldn't load. To test the matching and make the folder:
 
 ```
 python src/validate_twins.py --prepare    # one more photo of each animal, 1.3 GB in outputs/
 node src/score_photos.mjs 5 twin_photo    # describe them (20 minutes)
 python src/validate_twins.py              # test on unseen rescuers
 python src/make_twins.py                  # web/twins
+```
+
+`twins.enc` is that folder, locked with a key. Only the publishing step in `.github/workflows/pages.yml` can open it. To lock a new folder, or to publish your own copy, run this in Git Bash or any Unix shell, and save the key as the repository secret `TWINS_KEY`:
+
+```
+openssl rand -hex 32 | tr -d '\r\n' > outputs/twins-key.txt    # skip this to keep the same key
+tar -czf - -C web twins | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -pass file:outputs/twins-key.txt -out twins.enc
 ```
 
 When no animal is close enough, the page says "No close twin yet". The line is `CLOSE` in `src/validate_twins.py`. To set it, Claude compared the photos of 197 pairs of pets with the scores hidden. Below the line, 1 of 39 pairs looked alike.
@@ -65,13 +72,13 @@ When no animal is close enough, the page says "No close twin yet". The line is `
 2. Choose new example animals for the twin page, at the top of `src/make_twins.py`, and check that `CLOSE` still suits them.
 3. Run the commands above in order, then the tests below.
 4. Update the test results quoted at the bottom of `index.html`, `browse.html` and `twin.html`.
-5. Put the `web` folder on any static host.
+5. Put the `web` folder on any static host. For GitHub Pages, lock `web/twins` again first.
 
 DINOv2 itself never needs retraining. Only the photo score, the two LightGBM models and the twin matching are fitted again. The trained files are:
 
 - `web/model.json`: the model for details only
 - `web/photo-trees.json`: the photo score, and the model that uses it
-- `web/twins/matching.json`: the twin matching, not in this repository
+- `web/twins/matching.json`: the twin matching, inside `twins.enc`
 - `web/photo-model.onnx`: the compressed DINOv2
 
 Everything needed to run or retrain them is open source.

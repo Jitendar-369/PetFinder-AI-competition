@@ -9,6 +9,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: write # for the last step
 
 concurrency:
   group: pages
@@ -25,10 +26,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Unlock the twin page's photos
+        run: printf %s "$TWINS_KEY" | tr -d '[:space:]' | openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass stdin -in twins.enc | tar -xzf - -C web
+        shell: bash # so that a wrong or missing key stops here, and the live site stays as it was
+        env:
+          TWINS_KEY: ${{ secrets.TWINS_KEY }}
       - run: node --test tests/sponsor.test.mjs tests/browse.test.mjs tests/twin.test.mjs
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - id: upload
+        uses: actions/upload-pages-artifact@v3
         with:
           path: web
       - id: deploy
         uses: actions/deploy-pages@v4
+      # GitHub keeps the uploaded site for a day, where visitors could download all the photos at once.
+      - name: Delete the uploaded copy
+        if: always() && steps.upload.outputs.artifact_id != ''
+        run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT"
+        env:
+          ARTIFACT: ${{ steps.upload.outputs.artifact_id }}
+          GH_TOKEN: ${{ github.token }}
