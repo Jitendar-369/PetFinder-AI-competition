@@ -4,6 +4,7 @@ import { ageText } from "./sponsor-core.js";
 
 const $ = (id) => document.getElementById(id);
 const give = $("give");
+const payment = $("payment");
 const PETS = ["cats and dogs", "dogs", "cats"]; // by type, 0 for both
 const list = new Intl.ListFormat("en-GB");
 const rm = (n) => `RM${n.toFixed(2)}`;
@@ -41,11 +42,26 @@ function tile({ page: { animal, name } }, i) {
   return small;
 }
 
+// One step at a time: choosing, paying, or the thanks.
+const show = (step) => [give, payment, $("thanks")].forEach((each) => { each.hidden = each !== step; });
+
+function chosen(amount = Number(give.elements.amount.value)) {
+  return { amount, ...fedBy(amount, prices, payment.elements.method.value) };
+}
+
 function refresh() {
-  const { type, amount } = give.elements;
-  const { count } = fedBy(Number(amount.value), prices);
-  $("feeds").textContent = `RM${amount.value} feeds ${count} ${PETS[type.value]} for a day`;
+  const { amount, fee, net, count } = chosen();
+  const text = `RM${amount} feeds ${count} ${PETS[give.elements.type.value]} for a day`;
+  $("feeds").textContent = text;
+  $("covers").textContent = text;
   $("go").textContent = `Feed ${count}`;
+  for (const { value, labels } of give.elements.amount) {
+    labels[0].querySelector("small").textContent = `feeds ${chosen(Number(value)).count}`;
+  }
+  $("bill-gift").textContent = rm(amount);
+  $("bill-fee").textContent = rm(fee);
+  $("bill-net").textContent = rm(net);
+  $("pay").textContent = `Simulate RM${amount} payment`;
 }
 
 function wallNote() {
@@ -88,7 +104,7 @@ function cardText() {
     : [`All ${days.length} pets are fed ${when()}.`, `I fed ${mine.length} of them. Who feeds them ${day ? "next" : "tomorrow"}?`];
 }
 
-function showThanks(meals, amount, net) {
+function showThanks(meals, { amount, fee, net }) {
   const places = [...new Set(meals.map(({ i }) => i))];
   const perDay = [...new Set(meals.map((meal) => meal.day))]
     .map((n) => `${meals.filter((meal) => meal.day === n).length} ${when(n)}`);
@@ -96,7 +112,7 @@ function showThanks(meals, amount, net) {
   $("fed").textContent = `You fed ${counted(meals.map(({ i }) => i))}`;
   $("who").textContent = `${perDay.length > 1 ? `That is ${list.format(perDay)}. ` : ""}${list.format(names)} were next in line. The AI puts pets that are likely to wait longest for a home first.`;
   $("money").textContent =
-    `No money moved. In a live version, ${rm(net)} of your RM${amount} would go to the shelter, and ${rm(amount - net)} to the payment fee.`;
+    `No money moved. In a live version, ${rm(net)} of your RM${amount} would go to the shelter, and ${rm(fee)} to the payment fee.`;
   [$("card-title").textContent, $("card-text").textContent] = cardText();
   $("next").textContent = haveFood() < days.length
     ? `Send the link to a friend. They start at ${haveFood()}, not at 0.`
@@ -137,17 +153,31 @@ function drawCard() {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No image"))), "image/png"));
 }
 
+function choose() {
+  show(give);
+  give.querySelector("[name=amount]:checked").focus();
+}
+
 give.addEventListener("input", refresh);
 give.addEventListener("submit", (event) => {
   event.preventDefault();
-  const amount = Number(give.elements.amount.value);
-  const { net, count } = fedBy(amount, prices);
-  const given = feed(days, shelter, count, Number(give.elements.type.value));
+  show(payment);
+  payment.focus({ preventScroll: true });
+  payment.scrollIntoView({ block: "nearest" });
+});
+
+$("back").addEventListener("click", choose);
+
+// Pets get food only after the payment. It is simulated, so it always goes through.
+payment.addEventListener("input", refresh);
+payment.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const gift = chosen();
+  const given = feed(days, shelter, gift.count, Number(give.elements.type.value));
   days = given.days;
   history.replaceState(null, "", encodeFed(days, shelter)); // so a reload, or the copied link, keeps the count
-  showThanks(given.meals, amount, net);
-  give.hidden = true;
-  $("thanks").hidden = false;
+  showThanks(given.meals, gift);
+  show($("thanks"));
   $("thanks").focus({ preventScroll: true });
   $("shelter").scrollIntoView({ block: "nearest" });
   lightUp(given.meals.filter((meal) => meal.day === day).map(({ i }) => i));
@@ -155,11 +185,9 @@ give.addEventListener("submit", (event) => {
 
 $("more").addEventListener("click", () => {
   day = Math.min(...days);
-  $("thanks").hidden = true;
   $("sent").hidden = true;
-  give.hidden = false;
   paint();
-  give.querySelector("[name=amount]:checked").focus();
+  choose();
 });
 
 $("copy").addEventListener("click", async () => {
@@ -195,16 +223,14 @@ try {
   day = Math.min(...days);
   tiles = shelter.map(tile);
   $("wall").replaceChildren(...tiles);
-  for (const { value, labels } of give.elements.amount) {
-    labels[0].querySelector("small").textContent = `feeds ${fedBy(Number(value), prices).count}`;
-  }
-  const { shelter_food: food, payment } = prices;
+  const { shelter_food: food, payment: fees } = prices;
   const month = new Date(food.published).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
   $("food-note").append(
     `Food costs about ${rm(food.per_day / (food.dogs + food.cats))} a day for each animal here. That is the average at the `,
     link("Seberang Perai SPCA in Penang", food.url),
-    `, which spends about RM${food.per_day.toLocaleString("en")} a day to feed ${food.dogs.toLocaleString("en")} dogs and ${food.cats} cats (${month}). A dog probably costs a little more than that, and a cat a little less. The ${rm(payment.fpx.fixed)} `,
-    link("online banking fee", payment.url), " is taken off first. Tails Win takes nothing.",
+    `, which spends about RM${food.per_day.toLocaleString("en")} a day to feed ${food.dogs.toLocaleString("en")} dogs and ${food.cats} cats (${month}). A dog probably costs a little more than that, and a cat a little less. The `,
+    link("payment fee", fees.url),
+    ` is taken off first: ${rm(fees.fpx.fixed)} for online banking, or ${fees.card.percent}% on Malaysian cards. Tails Win takes nothing.`,
   );
   if (location.hash.length > 1) {
     $("sent").textContent = !sent ? "This link is damaged, so the count starts at 0."

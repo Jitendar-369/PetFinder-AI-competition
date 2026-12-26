@@ -41,6 +41,23 @@
     <p class="note">The AI puts pets that are likely to wait longest for a home first. They need the most meals.</p>
   </form>
 
+  <form id="payment" tabindex="-1" aria-labelledby="payment-title" hidden>
+    <h2 id="payment-title">Pay for their food</h2>
+    <p class="covers" id="covers" aria-live="polite"></p>
+    <fieldset class="choice">
+      <legend>Pay with</legend>
+      <label><input type="radio" name="method" value="fpx" checked> Online banking (FPX)</label>
+      <label><input type="radio" name="method" value="card"> Malaysian card</label>
+    </fieldset>
+    <dl class="bill">
+      <div><dt>You give</dt><dd id="bill-gift"></dd></div>
+      <div><dt>Payment fee</dt><dd id="bill-fee"></dd></div>
+      <div class="total"><dt>Goes to food</dt><dd id="bill-net"></dd></div>
+    </dl>
+    <button type="submit" class="main" id="pay"></button>
+    <button type="button" class="second" id="back">Change amount</button>
+  </form>
+
   <section class="result shelter" id="shelter">
     <h2>A whole shelter: <span id="count">100 pets</span></h2>
     <p class="note" id="sent" hidden></p>

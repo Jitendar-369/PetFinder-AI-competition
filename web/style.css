@@ -55,7 +55,7 @@ button { font: inherit; font-weight: 600; min-height: 44px; border-radius: 8px; 
 .main:disabled { background: var(--soft); cursor: default; }
 .quiet { background: none; border: 0; padding: 0; color: var(--teal); text-decoration: underline; text-underline-offset: 3px; }
 :focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
-.result:focus { outline: none; }
+.result:focus, #payment:focus { outline: none; }
 .error { color: var(--error); font-weight: 600; }
 
 #empty, #filled { display: grid; gap: 16px; }

@@ -14,6 +14,8 @@ const sum = (list) => list.reduce((total, n) => total + n, 0);
 test("what each amount feeds, after the fee", () => {
   assert.deepEqual([10, 20, 50, 100].map((amount) => fedBy(amount, prices).count), [6, 13, 34, 69]);
   assert.equal(fedBy(20, prices).net, 18.75);
+  assert.deepEqual([10, 20, 50, 100].map((amount) => fedBy(amount, prices, "card").count), [6, 13, 34, 68]); // 1.8% of RM100 is more than RM1.25
+  assert.deepEqual([fedBy(20, prices, "card").fee, fedBy(20, prices, "card").net], [0.36, 19.64]);
 });
 
 test("the shelter has 50 dogs and 50 cats, and the longest waits come first in each", () => {

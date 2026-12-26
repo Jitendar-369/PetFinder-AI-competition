@@ -1,5 +1,6 @@
 // The shelter and the counting behind "Feed them all". No DOM here, so Node can test it.
 import { rankAnimals } from "./browse-core.js";
+import { afterFee } from "./sponsor-core.js";
 
 const NAMES = `Apam Asam Bambu Bayam Belang Biji Bintang Boba Buih Bulan Bunga Caramel Cendol Chico Cili Coco Comel Cookie
   Daun Debu Dodol Donat Durian Embun Gebu Ginger Gula Halia Honey Hujan Jagung Jambu Jelly Jingga Kacang Kapas Karipap Kaya
@@ -47,10 +48,11 @@ export function makeShelter(model, site) {
   return dogs.flatMap((dog, i) => (random() < 0.5 ? [dog, cats[i]] : [cats[i], dog]));
 }
 
-// How many pets a gift feeds for a day, after the online banking fee. Amounts in RM.
-export function fedBy(amount, { payment, shelter_food: food }) {
-  const net = amount - payment.fpx.fixed;
-  return { net, count: Math.floor((net * (food.dogs + food.cats)) / food.per_day) };
+// How many pets a gift feeds for a day, after the payment fee. Amounts in RM.
+export function fedBy(amount, prices, method = "fpx") {
+  const food = prices.shelter_food;
+  const { fee, net } = afterFee(amount, method, prices);
+  return { fee, net, count: Math.floor((net * (food.dogs + food.cats)) / food.per_day) };
 }
 
 // days[i] is how many days of food pet i has. Each day of food goes to the pet that has the fewest,

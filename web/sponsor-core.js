@@ -7,13 +7,17 @@ export const STORY_LIMIT = 400;
 const DAYS_PER_MONTH = 30;
 
 // Amounts in RM. Works in sen to avoid floating point drift.
-export function breakdown(amount, method, animal, prices) {
+export function afterFee(amount, method, prices) {
   const rate = prices.payment[method];
   const giftSen = Math.round(amount * 100);
   const feeSen = Math.round(rate.fixed * 100 + (giftSen * rate.percent) / 100);
-  const net = (giftSen - feeSen) / 100;
+  return { fee: feeSen / 100, net: (giftSen - feeSen) / 100 };
+}
+
+export function breakdown(amount, method, animal, prices) {
+  const { fee, net } = afterFee(amount, method, prices);
   const daily = prices.monthly_care[animal.Type === 1 ? "dog" : "cat"] / DAYS_PER_MONTH;
-  return { fee: feeSen / 100, net, days: net / (daily * animal.Quantity) };
+  return { fee, net, days: net / (daily * animal.Quantity) };
 }
 
 export function daysText(days) {

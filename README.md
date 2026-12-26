@@ -9,7 +9,7 @@ Tails Win helps rescuers raise money for the dogs and cats likely to wait longes
 | `index.html` | Everyone | The home page: three ways to give, and a way in for rescuers and staff |
 | `check.html` | Rescuers | Estimates the risk of waiting over 100 days, from the details and the first photo, and lists what to improve in the listing |
 | `browse.html` | Donors | Lists made-up animals, longest expected wait first, and can choose one at random, weighted by risk |
-| `feed.html` | Donors | Shows how many cats and dogs of a made-up shelter a gift feeds for a day, with a card and a link that carries on the count |
+| `feed.html` | Donors | Shows how many cats and dogs of a made-up shelter a gift feeds for a day, with a demo checkout, a card, and a link that carries on the count |
 | `twin.html` | Donors | Finds the example animals that look most like a photo of the visitor's own pet |
 | `sponsor.html` | Donors | Shows what a gift covers after fees, with a demo checkout, a shareable link and a card |
 | `review.html` | Shelter or platform staff | Flags photos and stories used on more than one sponsor page |
