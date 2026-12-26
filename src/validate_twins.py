@@ -36,16 +36,22 @@ LOWEST = 0.2  # twin.html finds no cat or dog in a photo less like every breed a
 CLOSE = 0.3
 
 
-def prepare(csv):
-    """Picks one random other photo of each animal and shrinks it the way the browser does."""
-    folder = csv.parent.parent / "train_images"
+def pick_photos(df, folder):
+    """One random other photo of each single animal that has more than one."""
     rng = np.random.default_rng(7)
     picks = []
-    for pet, photos, animals in pd.read_csv(csv)[["PetID", "PhotoAmt", "Quantity"]].itertuples(index=False):
+    for pet, photos, animals in df[["PetID", "PhotoAmt", "Quantity"]].itertuples(index=False):
         if animals == 1 and photos >= 2 and (folder / f"{pet}-1.jpg").exists():
             pick = f"{pet}-{rng.integers(2, int(photos) + 1)}"
             if (folder / f"{pick}.jpg").exists():
                 picks.append(pick)
+    return picks
+
+
+def prepare(csv):
+    """Shrinks the picked photos the way the browser does."""
+    folder = csv.parent.parent / "train_images"
+    picks = pick_photos(pd.read_csv(csv), folder)
     with ProcessPoolExecutor(4) as pool, open(OUT / "twin_photos.bin", "wb") as file:
         for pixels in pool.map(read, [folder / f"{pick}.jpg" for pick in picks], chunksize=32):
             file.write(pixels.tobytes())
@@ -58,14 +64,19 @@ def numbers(name):
     return ids, np.fromfile(OUT / f"{name}_features.f32", "<f4").reshape(len(ids), -1).astype(float)
 
 
+def mark_unseen(df):
+    """True for the half of the rescuers that the matching is tested on."""
+    rescuers = np.sort(df["RescuerID"].unique())
+    fitted = np.random.default_rng(7).permutation(rescuers)[: len(rescuers) // 2]
+    return ~df["RescuerID"].isin(fitted)
+
+
 def load(csv):
     """Listings with a photo, the numbers for their first photos and for the other photos, and whose those are."""
     ids, first = numbers("photo")
     other_ids, other = numbers("twin_photo")
     df = pd.read_csv(csv).set_index("PetID").loc[ids].reset_index()
-    rescuers = np.sort(df["RescuerID"].unique())
-    fitted = np.random.default_rng(7).permutation(rescuers)[: len(rescuers) // 2]
-    df["unseen"] = ~df["RescuerID"].isin(fitted)
+    df["unseen"] = mark_unseen(df)
     return df, first, other, pd.Index(ids).get_indexer([name.rsplit("-", 1)[0] for name in other_ids])
 
 
@@ -119,15 +130,17 @@ def breed_averages(df, first):
     return unit(np.stack([unit(first[breeds == breed]).mean(0) for breed in counts.index[counts >= 25]]))
 
 
-def colours(photos):
-    """How much of the photo falls in each of 512 colour boxes. The baseline: no model, just colour."""
-    def count(start):
-        part = np.asarray(photos[start:start + 100]).reshape(-1, 224 * 224, 3).astype(np.int32) >> 5
-        boxes = part[..., 0] * 64 + part[..., 1] * 8 + part[..., 2]
-        return np.stack([np.bincount(row, minlength=512) for row in boxes])
+def colour_boxes(photos):
+    """How many pixels of each photo fall in each of 512 colour boxes. The baseline: no model, just colour."""
+    part = np.asarray(photos).reshape(-1, 224 * 224, 3).astype(np.int32) >> 5
+    boxes = part[..., 0] * 64 + part[..., 1] * 8 + part[..., 2]
+    return np.stack([np.bincount(row, minlength=512) for row in boxes])
 
+
+def colours(photos):
     with ThreadPoolExecutor(6) as pool:
-        return unit(np.sqrt(np.vstack(list(pool.map(count, range(0, len(photos), 100))))))
+        counts = pool.map(colour_boxes, (photos[i:i + 100] for i in range(0, len(photos), 100)))
+        return unit(np.sqrt(np.vstack(list(counts))))
 
 
 def copies(own):
@@ -192,6 +205,61 @@ def look_alikes(points, df):
     return pd.DataFrame(out), pd.DataFrame(chance)
 
 
+def none_close(points, rescuer):
+    """For each animal, the chance that none of ON_PAGE random animals from other rescuers is a close twin."""
+    others = rescuer[:, None] != rescuer
+    close = others & (points @ points.T >= CLOSE)
+    return first_among(close.sum(1), others.sum(1), ON_PAGE + 1)
+
+
+def compare(df, first, other, own, copy, first_colours, other_colours):
+    """Every answer, for each species and method. The last two arguments turn row numbers into colours."""
+    unseen, tables = df["unseen"].to_numpy(), {}
+    for name, type_ in SPECIES.items():
+        mean, step = fit_matcher(type_, df, first, own, other, copy)
+        test = ((df["Type"] == type_) & (df["Quantity"] == 1)).to_numpy() & unseen
+        rows, asked = np.flatnonzero(test), np.flatnonzero(test[own] & ~copy)
+        answers, right = df.iloc[rows].reset_index(drop=True), pd.Series(range(len(rows)), rows)[own[asked]].to_numpy()
+        rescuer = pd.factorize(answers["RescuerID"])[0]
+        methods = {
+            "twin.html": (unit((first[rows] - mean) @ step), unit((other[asked] - mean) @ step)),
+            "photo model alone": (unit(first[rows]), unit(other[asked])),
+            "colour alone": (first_colours(rows), other_colours(asked)),
+        }
+        for method, (a, q) in methods.items():
+            (hits, luck), (alike, alike_luck) = same_animal(q, a, right, rescuer), look_alikes(a, answers)
+            if method == "twin.html":
+                alike["no close twin"] = none_close(a, rescuer)
+            tables[name, method] = hits.assign(who=rescuer[right]), alike.assign(who=rescuer)
+            tables[name, "chance"] = luck.assign(who=rescuer[right]), alike_luck.assign(who=rescuer)
+        print(f"{name}: {len(asked)} questions, {len(rows)} animals from {rescuer.max() + 1} rescuers")
+    return tables
+
+
+def summarise(tables):
+    """The average of every measure, with its interval, for dogs, for cats and for both."""
+    report = {}
+    for name in (*SPECIES, "both"):
+        for method in ("twin.html", "photo model alone", "colour alone", "chance"):
+            parts = [[t.assign(who=t["who"] + 1e6 * SPECIES[s]) for t in tables[s, method]] for s in SPECIES if name in (s, "both")]
+            for table in (pd.concat(t) for t in zip(*parts)):
+                for measure in table.columns.drop("who"):
+                    t = table.dropna(subset=measure)
+                    report.setdefault(name, {}).setdefault(measure, {})[method] = {
+                        "share": round(t[measure].mean(), 4), "interval": interval(t[measure], t["who"]), "questions": len(t)}
+    return report
+
+
+def page_checks(df, first, other, own):
+    """How often the page mistakes the species or finds no pet, on photos from the same unseen rescuers."""
+    unseen, listed = df["unseen"].to_numpy(), df["Type"].to_numpy()
+    photos, listed = np.vstack([first[unseen], other[unseen[own]]]), np.r_[listed[unseen], listed[own][unseen[own]]]
+    base, weights = fit_type(df, first)
+    likeness = (unit(photos) @ breed_averages(df, first).T).max(1)
+    return {"photos": len(photos), "wrong species": round(float(((photos @ weights + base > 0.5) != (listed == 2)).mean()), 4),
+            "told there is no pet": round(float((likeness < LOWEST).mean()), 4)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--data", default="data")
@@ -202,48 +270,17 @@ def main():
         return prepare(csv)
 
     df, first, other, own = load(csv)
-    unseen = df["unseen"].to_numpy()
     copy = copies(own)
     np.save(OUT / "twin_copies.npy", copy)  # make_twins.py leaves them out too
     print(f"{copy.sum()} of {len(own)} other photos are near copies of the first photo and are left out")
 
-    tables, report = {}, {}
-    for name, type_ in SPECIES.items():
-        mean, step = fit_matcher(type_, df, first, own, other, copy)
-        test = ((df["Type"] == type_) & (df["Quantity"] == 1)).to_numpy() & unseen
-        rows, asked = np.flatnonzero(test), np.flatnonzero(test[own] & ~copy)
-        answers, right = df.iloc[rows].reset_index(drop=True), pd.Series(range(len(rows)), rows)[own[asked]].to_numpy()
-        rescuer = pd.factorize(answers["RescuerID"])[0]
-        methods = {
-            "twin.html": (unit((first[rows] - mean) @ step), unit((other[asked] - mean) @ step)),
-            "photo model alone": (unit(first[rows]), unit(other[asked])),
-            "colour alone": (colours(pixels("photo")[rows]), colours(pixels("twin_photo")[asked])),
-        }
-        for method, (a, q) in methods.items():
-            (hits, luck), (alike, alike_luck) = same_animal(q, a, right, rescuer), look_alikes(a, answers)
-            tables[name, method] = hits.assign(who=rescuer[right]), alike.assign(who=rescuer)
-            tables[name, "chance"] = luck.assign(who=rescuer[right]), alike_luck.assign(who=rescuer)
-        print(f"{name}: {len(asked)} questions, {len(rows)} animals from {rescuer.max() + 1} rescuers")
-
-    for name in (*SPECIES, "both"):
-        for method in ("twin.html", "photo model alone", "colour alone", "chance"):
-            parts = [[t.assign(who=t["who"] + 1e6 * SPECIES[s]) for t in tables[s, method]] for s in SPECIES if name in (s, "both")]
-            for table in (pd.concat(t) for t in zip(*parts)):
-                for measure in table.columns.drop("who"):
-                    t = table.dropna(subset=measure)
-                    report.setdefault(name, {}).setdefault(measure, {})[method] = {
-                        "share": round(t[measure].mean(), 4), "interval": interval(t[measure], t["who"]), "questions": len(t)}
+    report = summarise(compare(df, first, other, own, copy, lambda rows: colours(pixels("photo")[rows]),
+                               lambda rows: colours(pixels("twin_photo")[rows])))
+    for name, measures in report.items():
         print(f"\n{name}")
         print(pd.DataFrame({k: {m: f"{v['share']:.1%} ({v['interval'][0]:.1%} to {v['interval'][1]:.1%})" for m, v in r.items()}
-                            for k, r in report[name].items()}).T.to_string())
-
-    # The page's two other checks, on photos from the same unseen rescuers.
-    photos, listed = np.vstack([first[unseen], other[unseen[own]]]), df["Type"].to_numpy()
-    listed = np.r_[listed[unseen], listed[own][unseen[own]]]
-    base, weights = fit_type(df, first)
-    likeness = (unit(photos) @ breed_averages(df, first).T).max(1)
-    report["checks"] = {"photos": len(photos), "wrong species": round(float(((photos @ weights + base > 0.5) != (listed == 2)).mean()), 4),
-                        "told there is no pet": round(float((likeness < LOWEST).mean()), 4)}
+                            for k, r in measures.items()}).T.to_string())
+    report["checks"] = page_checks(df, first, other, own)
     print("\n", report["checks"])
     (OUT / "twin_validation.json").write_text(json.dumps(report, indent=2))
 
