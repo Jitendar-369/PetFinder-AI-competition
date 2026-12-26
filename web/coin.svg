@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <clipPath id="c"><circle cx="128" cy="128" r="110"/></clipPath>
+  <circle cx="128" cy="128" r="128" fill="#b97c0a"/>
+  <circle cx="128" cy="128" r="121" fill="#ffdf85"/>
+  <circle cx="128" cy="128" r="110" fill="#f2b632"/>
+  <g clip-path="url(#c)" fill="#8a5900">
+    <ellipse cx="114" cy="198" rx="52" ry="70"/>
+    <ellipse cx="114" cy="116" rx="38" ry="33"/>
+    <path d="M78 116 81 69 107 90zM150 116 147 69 121 90z"/>
+    <path d="M150 224C224 214 206 136 185 112 171 88 192 68 207 80" fill="none" stroke="#8a5900" stroke-width="18" stroke-linecap="round"/>
+  </g>
+</svg>
