@@ -27,6 +27,33 @@
     "source": "KL Pooch Resort and Rescue, Sponsor-A-Pooch, reported by Free Malaysia Today",
     "url": "https://www.freemalaysiatoday.com/category/top-lifestyle/2021/06/26/cant-own-a-dog-how-about-sponsoring-one-instead"
   },
+  "shelter_food": {
+    "per_day": 2500,
+    "dogs": 1400,
+    "cats": 350,
+    "published": "2026-07-27",
+    "source": "Seberang Perai SPCA, Penang, reported by Free Malaysia Today",
+    "url": "https://www.freemalaysiatoday.com/category/nation/2026/07/27/how-penang-animal-shelter-with-no-kill-policy-cares-for-1700-strays",
+    "note": "Food only, about RM1.43 a day for each animal. Read 2026-12-26. The report doesn't split dogs and cats. Supporters also give the shelter rice, milk and pet food, so all of its food may be worth more."
+  },
+  "shelter_food_cross_check": [
+    {
+      "per_month": 140000,
+      "animals": 3200,
+      "published": "2020-12-02",
+      "source": "H.O.P.E., Johor, reported by TheSmartLocal",
+      "url": "https://thesmartlocal.my/hope-animal-shelter/amp/",
+      "note": "About RM1.44 a day for each animal."
+    },
+    {
+      "per_month": 11000,
+      "animals": 390,
+      "published": null,
+      "source": "Save The Strays, Johor",
+      "url": "https://www.savethestraysteam.org/",
+      "note": "About RM0.93 a day for each animal. Undated page, read 2026-12-26."
+    }
+  ],
   "vet": {
     "sterilise_cat": 120,
     "sterilise_dog": 180,

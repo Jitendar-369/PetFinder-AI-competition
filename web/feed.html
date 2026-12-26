@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feed them all: Paw Forward</title>
+<meta name="description" content="Can't choose just one animal? See how many cats and dogs in a shelter your gift feeds for a day.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<p class="demo-bar"><strong>Demo:</strong> this shelter is made up, payments are simulated, and nobody is charged.</p>
+
+<header class="top">
+  <p class="brand"><a href="index.html">Paw Forward</a></p>
+  <h1>Feed them all</h1>
+  <p class="lead">Can't choose just one? Feed many at once.</p>
+</header>
+
+<main class="feed">
+  <form id="give">
+    <h2>Who do you want to feed?</h2>
+    <fieldset class="choice">
+      <legend class="sr">Animals</legend>
+      <label><input type="radio" name="type" value="0" checked> Cats and dogs</label>
+      <label><input type="radio" name="type" value="2"> Only cats</label>
+      <label><input type="radio" name="type" value="1"> Only dogs</label>
+    </fieldset>
+    <p class="feeds" id="feeds" aria-live="polite">Loading…</p>
+    <fieldset class="amounts">
+      <legend class="sr">Amount</legend>
+      <label><input type="radio" name="amount" value="10"> RM10 <small></small></label>
+      <label><input type="radio" name="amount" value="20" checked> RM20 <small></small></label>
+      <label><input type="radio" name="amount" value="50"> RM50 <small></small></label>
+      <label><input type="radio" name="amount" value="100"> RM100 <small></small></label>
+    </fieldset>
+    <button type="submit" class="main" id="go" disabled>Feed them</button>
+    <p class="note">The shelter gets the money and buys the food.</p>
+    <p class="note">The AI puts pets that are likely to wait longest for a home first. They need the most meals.</p>
+  </form>
+
+  <section class="result shelter" id="shelter">
+    <h2>A whole shelter: <span id="count">100 pets</span></h2>
+    <p class="note" id="sent" hidden></p>
+    <div class="wall" id="wall" role="img" aria-label="The shelter's pets"></div>
+    <p class="note" id="left"></p>
+  </section>
+
+  <section class="result thanks" id="thanks" tabindex="-1" hidden>
+    <h2 id="fed"></h2>
+    <p id="who"></p>
+    <p class="note" id="money"></p>
+    <div class="card"><strong id="card-title"></strong><span id="card-text"></span></div>
+    <p id="next"></p>
+    <div class="buttons">
+      <button type="button" class="second" id="copy">Copy link</button>
+      <button type="button" class="second" id="save">Download card</button>
+    </div>
+    <p class="note" id="status" role="status"></p>
+    <button type="button" class="main" id="more">Feed more</button>
+    <p class="after"><a href="browse.html">Or choose one animal to sponsor</a></p>
+  </section>
+</main>
+
+<footer>
+  <h2>Where the numbers come from</h2>
+  <p id="food-note"></p>
+  <p>This is food only. On a sponsor page, a gift pays for all of one animal's care, so it covers fewer days.</p>
+  <h2>How the order works</h2>
+  <p>The same model that rescuers use guesses which animals will wait longest for a home. Someone has to buy their food for longest, so their food is paid for first, with dogs and cats taking turns. In tests on past PetFinder.my listings, 66% of the animals it ranked in the top tenth really did wait over 100 days, against 28% of all animals. It is often wrong about a single animal.</p>
+  <p>A shelter feeds every animal either way. The order only decides whose food is paid for first.</p>
+  <h2>What isn't built</h2>
+  <p>This page has no server, so it only counts gifts made here and in the link you opened. In a live version, everyone would share one count, made from real payments, and the shelter would show its food receipts.</p>
+</footer>
+<script type="module" src="feed.js"></script>
+</body>
+</html>

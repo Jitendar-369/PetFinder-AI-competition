@@ -8,6 +8,7 @@ Paw Forward helps rescuers raise money for the dogs and cats likely to wait long
 |---|---|---|
 | `index.html` | Rescuers | Estimates the risk of waiting over 100 days, from the details and the first photo, and lists what to improve in the listing |
 | `browse.html` | Donors | Lists made-up animals, longest expected wait first, and can choose one at random, weighted by risk |
+| `feed.html` | Donors | Shows how many cats and dogs of a made-up shelter a gift feeds for a day, with a card and a link that carries on the count |
 | `twin.html` | Donors | Finds the example animals that look most like a photo of the visitor's own pet |
 | `sponsor.html` | Donors | Shows what a gift covers after fees, with a demo checkout, a shareable link and a card |
 | `review.html` | Shelter or platform staff | Flags photos and stories used on more than one sponsor page |
@@ -71,7 +72,7 @@ When no animal is close enough, the page says "No close twin yet". The line is `
 1. Replace the competition files in `data/` with new ones that keep the same names and columns: `train/train.csv`, the breed, colour and state label files, and `train_images/`. `AdoptionSpeed` must be 4 for animals not adopted after 100 days.
 2. Choose new example animals for the twin page, at the top of `src/make_twins.py`, and check that `CLOSE` still suits them.
 3. Run the commands above in order, then the tests below.
-4. Update the test results quoted at the bottom of `index.html`, `browse.html` and `twin.html`.
+4. Update the test results quoted at the bottom of `index.html`, `browse.html`, `feed.html` and `twin.html`.
 5. Put the `web` folder on any static host. For GitHub Pages, lock `web/twins` again first.
 
 DINOv2 itself never needs retraining. Only the photo score, the two LightGBM models and the twin matching are fitted again. The trained files are:
@@ -88,6 +89,7 @@ Everything needed to run or retrain them is open source.
 ```
 node --test tests/sponsor.test.mjs   # fees, care days, sponsor links
 node --test tests/browse.test.mjs    # donor list order, filters and the random choice
+node --test tests/feed.test.mjs      # what a gift feeds, the shelter's order and its links
 node --test tests/twin.test.mjs      # twin matching, and the example animals if web/twins is there
 node tests/parity.mjs                # browser model against Python (after export_model.py)
 node tests/photo-parity.mjs          # photo scoring against Python (needs decoded photos in outputs/photo_pixels)
@@ -101,6 +103,7 @@ node --test tests/abuse.test.mjs     # browser matching against Python (after va
 - Reuse checks miss mirrored and heavily cropped photos, and any fake with its own photo and story.
 - People opening a shared sponsor link don't see the photo, because photos are never uploaded.
 - The twin page has only 50 cats and 50 dogs. About 1 pet in 25 has no close match, and the page says so.
+- `feed.html` counts only the gifts made in one browser and in the link that was opened. One count for everyone needs a server.
 - There is no donation data, so how many people would give is an assumption.
 
 Price sources and dates are in `web/prices.json`. The method and results are in `notebooks/paw-forward.ipynb`.
