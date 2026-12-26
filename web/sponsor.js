@@ -1,11 +1,12 @@
 import { drawing } from "./drawing.js";
 import { predictRisk, toValues } from "./model.js";
-import { ageText, breakdown, callName, daysText, decodeLink, MAX_GIFT, MIN_GIFT } from "./sponsor-core.js";
+import {
+  ageText, breakdown, callName, daysText, decodeLink, MAX_GIFT, MIN_GIFT, upperFirst, waitWords,
+} from "./sponsor-core.js";
 
 const $ = (id) => document.getElementById(id);
 const give = $("give");
 const rm = (n) => `RM${n.toFixed(2)}`;
-const upperFirst = (text) => text[0].toUpperCase() + text.slice(1);
 
 let page;
 let prices;
@@ -114,7 +115,7 @@ async function drawCard() {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No image"))), "image/png"));
 }
 
-function showPage(model, site) {
+function showPage(model) {
   const { animal, breed, state, story } = page;
   const who = callName(page);
   const photo = savedPhoto();
@@ -135,9 +136,7 @@ function showPage(model, site) {
     $("share-note").textContent = "The link and the card show a drawing, because PetFinder.my's photos can't be shared.";
   } else {
     const risk = predictRisk(model, toValues(model, { ...animal, PhotoScore: page.photoScore }));
-    $("wait").hidden = risk < site.bands[0];
-    $("wait").textContent =
-      `Of 100 similar past listings, about ${Math.round(risk * 100)} waited more than 100 days for a home. Sponsorship helps pay for care during the wait.`;
+    $("wait").textContent = waitWords(page, risk).sentence;
   }
 
   if (photo || page.drawing) {
@@ -217,7 +216,7 @@ try {
   const example = new URLSearchParams(location.hash.slice(1)).get("x");
   page = example ? await loadExample(example) : decodeLink(location.hash, model.features, site);
   if (page) {
-    showPage(page.photoScore === null ? model : await load("photo-trees.json"), site);
+    showPage(page.photoScore === null ? model : await load("photo-trees.json"));
   } else {
     $("title").textContent = "No animal to show";
     $("missing").hidden = false;

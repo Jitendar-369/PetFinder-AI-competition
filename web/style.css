@@ -136,10 +136,7 @@ form.filters { display: flex; flex-wrap: wrap; align-items: end; gap: 16px 24px;
 .animals h2 { overflow-wrap: anywhere; }
 .tale { overflow-wrap: anywhere; }
 .wait { display: grid; gap: 4px; font-size: 0.93rem; }
-.wait meter { width: 100%; height: 12px; appearance: none; border: 0; border-radius: 6px; background: var(--dot); overflow: hidden; }
-.wait meter::-webkit-meter-bar { background: var(--dot); border: 0; border-radius: 6px; height: 12px; }
-.wait meter::-webkit-meter-optimum-value { background: var(--gold); }
-.wait meter::-moz-meter-bar { background: var(--gold); }
+.wait strong { font-size: 1.08rem; }
 .animals .covers { font-size: 1.05rem; }
 
 /* Find your pet's twin */

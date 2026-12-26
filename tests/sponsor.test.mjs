@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { ageText, breakdown, daysText, decodeLink, encodeLink, shorten } from "../web/sponsor-core.js";
+import { ageText, breakdown, daysText, decodeLink, encodeLink, shorten, waitWords } from "../web/sponsor-core.js";
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../web/${name}`, import.meta.url)));
 const { features } = read("model.json");
@@ -45,6 +45,22 @@ test("text helpers", () => {
   assert.equal(shorten("  short  "), "short");
   assert.deepEqual([0, 1, 18, 24, 35].map(ageText),
     ["under a month old", "1 month old", "18 months old", "2 years old", "2 years old"]);
+});
+
+test("the wait in plain words", () => {
+  const page = (name, Quantity = 1) => ({ name, animal: { Type: 1, Quantity } });
+  assert.deepEqual(waitWords(page("Kopi"), 0.64), {
+    title: "Will probably wait over 3 months for a home",
+    detail: "Kopi needs food and care every day until then.",
+    sentence: "Kopi will probably wait over 3 months for a home (64% chance) and needs food and care every day until then.",
+  });
+  assert.equal(waitWords(page("Biskut"), 0.24).sentence,
+    "Biskut will probably find a home within 3 months (76% chance), but still needs food and care every day until then.");
+  assert.equal(waitWords(page("Awan", 3), 0.5).sentence,
+    "These 3 dogs could wait over 3 months for a home (50% chance) and need food and care every day until then.");
+  assert.equal(waitWords(page(""), 0.1).detail, "This dog still needs food and care every day until then.");
+  assert.deepEqual([0.4, 0.41, 0.59, 0.6].map((risk) => waitWords(page("Kopi"), risk).title.split(" ")[0]),
+    ["Will", "Could", "Could", "Will"]);
 });
 
 test("a photo score travels in the link", () => {
