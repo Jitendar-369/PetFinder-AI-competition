@@ -109,7 +109,7 @@ async function drawCard() {
   line(`RM20 covers ${careText(gift)}`, 60, 48, 600, "#0b6262");
   line("At a shelter's sponsorship rate, after payment fees", 0, 32, 400, "#4b5d70");
   y = size - 48;
-  const label = page.example ? "Paw Forward demo with a past PetFinder.my listing." : "Paw Forward hackathon demo.";
+  const label = page.example ? "Tails Win demo with a past PetFinder.my listing." : "Tails Win hackathon demo.";
   line(`${label} No real payments.`, 0, 30, 400, "#4b5d70");
   return new Promise((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No image"))), "image/png"));
@@ -120,7 +120,7 @@ function showPage(model) {
   const who = callName(page);
   const photo = savedPhoto();
   const species = animal.Type === 1 ? "dog" : "cat";
-  document.title = `Sponsor ${who}: Paw Forward`;
+  document.title = `Sponsor ${who}: Tails Win`;
   $("title").textContent = `Sponsor ${who}`;
   const kind = animal.Quantity > 1 ? `Group of ${animal.Quantity} ${species}s` : upperFirst(species);
   $("facts").textContent = `${kind}, ${breed}, ${ageText(animal.Age)}, ${state}`;
@@ -155,7 +155,7 @@ function showPage(model) {
   );
   $("fee-note").append(
     "Fees follow ", link("Billplz's free plan", prices.payment.url),
-    `: RM${prices.payment.fpx.fixed.toFixed(2)} for each FPX payment, or ${prices.payment.card.percent}% on Malaysian cards. Paw Forward takes nothing.`,
+    `: RM${prices.payment.fpx.fixed.toFixed(2)} for each FPX payment, or ${prices.payment.card.percent}% on Malaysian cards. Tails Win takes nothing.`,
   );
 
   $("page").hidden = false;

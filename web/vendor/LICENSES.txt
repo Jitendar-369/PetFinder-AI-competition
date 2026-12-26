@@ -20,7 +20,7 @@ Files in this folder and ../photo-model.onnx come from other projects.
 2. ../photo-model.onnx
    DINOv2 ViT-S/14, https://github.com/facebookresearch/dinov2. Copyright (c) Meta Platforms, Inc.
    Weights from timm, vit_small_patch14_dinov2.lvd142m. Apache License 2.0, copied below.
-   Changed by Paw Forward: exported to ONNX for 224 x 224 input, and compressed to 8-bit weights.
+   Changed by Tails Win: exported to ONNX for 224 x 224 input, and compressed to 8-bit weights.
 
                                  Apache License
                            Version 2.0, January 2004

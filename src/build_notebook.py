@@ -1,6 +1,6 @@
-"""Write notebooks/paw-forward.ipynb. Functions are copied from src/ so the notebook matches the site.
+"""Write notebooks/tails-win.ipynb. Functions are copied from src/ so the notebook matches the site.
 
-Run it with: python -m nbconvert --to notebook --execute --inplace notebooks/paw-forward.ipynb
+Run it with: python -m nbconvert --to notebook --execute --inplace notebooks/tails-win.ipynb
 """
 
 import ast
@@ -36,9 +36,9 @@ md = lambda text: cells.append(new_markdown_cell(text.strip()))
 code = lambda text: cells.append(new_code_cell(text.strip()))
 
 md("""
-# Paw Forward: who will wait longest, and can we trust the page asking for help?
+# Tails Win: who will wait longest, and can we trust the page asking for help?
 
-Paw Forward helps rescuers raise money for the animals likely to wait longest. A rescuer enters a listing, sees its long-wait risk and what to improve, then makes a sponsor page. Donors can sponsor one animal, find one that looks like their own pet, or feed many at once. Staff check pages for reused photos before any payout.
+Tails Win helps rescuers raise money for the animals likely to wait longest. A rescuer enters a listing, sees its long-wait risk and what to improve, then makes a sponsor page. Donors can sponsor one animal, find one that looks like their own pet, or feed many at once. Staff check pages for reused photos before any payout.
 
 This notebook contains the analysis behind each part:
 
@@ -624,7 +624,7 @@ notebook = new_notebook(cells=cells, metadata={
     "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
     "language_info": {"name": "python"},
 })
-path = SRC.parent / "notebooks" / "paw-forward.ipynb"
+path = SRC.parent / "notebooks" / "tails-win.ipynb"
 path.parent.mkdir(exist_ok=True)
 nbformat.validate(notebook)
 nbformat.write(notebook, path)

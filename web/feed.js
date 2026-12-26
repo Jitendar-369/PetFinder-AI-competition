@@ -132,7 +132,7 @@ function drawCard() {
   const [title, text] = cardText();
   write(title, 858, 76, 700, "#14263a");
   write(text, 928, 50, 600, "#0b6262");
-  write("Paw Forward hackathon demo with a made-up shelter. No real payments.", 1032, 30, 400, "#4b5d70");
+  write("Tails Win hackathon demo with a made-up shelter. No real payments.", 1032, 30, 400, "#4b5d70");
   return new Promise((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No image"))), "image/png"));
 }
@@ -204,7 +204,7 @@ try {
     `Food costs about ${rm(food.per_day / (food.dogs + food.cats))} a day for each animal here. That is the average at the `,
     link("Seberang Perai SPCA in Penang", food.url),
     `, which spends about RM${food.per_day.toLocaleString("en")} a day to feed ${food.dogs.toLocaleString("en")} dogs and ${food.cats} cats (${month}). A dog probably costs a little more than that, and a cat a little less. The ${rm(payment.fpx.fixed)} `,
-    link("online banking fee", payment.url), " is taken off first. Paw Forward takes nothing.",
+    link("online banking fee", payment.url), " is taken off first. Tails Win takes nothing.",
   );
   if (location.hash.length > 1) {
     $("sent").textContent = !sent ? "This link is damaged, so the count starts at 0."

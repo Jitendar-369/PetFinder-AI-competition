@@ -1,6 +1,6 @@
-# Paw Forward
+# Tails Win
 
-Paw Forward helps rescuers raise money for the dogs and cats likely to wait longest for a home. It is an entry for the [PetFinder.my - AI Fur Good](https://www.kaggle.com/competitions/petfinder-ai-fur-good) hackathon, and is not a PetFinder.my service.
+Tails Win helps rescuers raise money for the dogs and cats likely to wait longest for a home. It is an entry for the [PetFinder.my - AI Fur Good](https://www.kaggle.com/competitions/petfinder-ai-fur-good) hackathon, and is not a PetFinder.my service.
 
 **Payments are simulated. Nobody can be charged.**
 
@@ -35,7 +35,7 @@ python src/backtest_funding.py     # do donations reach animals that really wait
 python src/export_site_data.py    # web/site-data.json
 python src/export_model.py        # web/model.json
 python src/validate_abuse.py      # photo and story matching study
-python src/build_notebook.py      # notebooks/paw-forward.ipynb
+python src/build_notebook.py      # notebooks/tails-win.ipynb
 ```
 
 The photo model is a compressed copy of DINOv2 (ViT-S/14), made by `src/export_photo_model.py` on Kaggle. To retrain what sits on top of it:
@@ -106,7 +106,7 @@ node --test tests/abuse.test.mjs     # browser matching against Python (after va
 - `feed.html` counts only the gifts made in one browser and in the link that was opened. One count for everyone needs a server.
 - There is no donation data, so how many people would give is an assumption.
 
-Price sources and dates are in `web/prices.json`. The method and results are in `notebooks/paw-forward.ipynb`.
+Price sources and dates are in `web/prices.json`. The method and results are in `notebooks/tails-win.ipynb`.
 
 This project was built with help from Claude, an AI assistant.
 
