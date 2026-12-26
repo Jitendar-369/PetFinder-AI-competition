@@ -75,3 +75,23 @@ export function callName({ name, animal }) {
   const species = animal.Type === 1 ? "dog" : "cat";
   return name || (animal.Quantity > 1 ? `these ${animal.Quantity} ${species}s` : `this ${species}`);
 }
+
+export const upperFirst = (text) => text[0].toUpperCase() + text.slice(1);
+
+// The model's chance of a wait over 100 days, in plain words for donors. In the training data an animal was either
+// adopted within 90 days or still waiting after 100, so "3 months" is right both ways.
+export function waitWords({ name, animal }, risk) {
+  const group = animal.Quantity > 1;
+  const who = upperFirst(callName({ name: group ? "" : name, animal }));
+  const percent = Math.round(risk * 100);
+  const soon = percent <= 40;
+  const future = soon
+    ? "will probably find a home within 3 months"
+    : `${percent >= 60 ? "will probably" : "could"} wait over 3 months for a home`;
+  const care = `${group ? "need" : "needs"} food and care every day until then.`;
+  return {
+    title: upperFirst(future),
+    detail: `${who} ${soon ? "still " : ""}${care}`,
+    sentence: `${who} ${future} (${soon ? 100 - percent : percent}% chance)${soon ? ", but still" : " and"} ${care}`,
+  };
+}

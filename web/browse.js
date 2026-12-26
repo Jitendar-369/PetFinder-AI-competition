@@ -1,6 +1,6 @@
 import { filterAnimals, pickOne, rankAnimals } from "./browse-core.js";
 import { drawing } from "./drawing.js";
-import { ageText, breakdown, callName, daysText } from "./sponsor-core.js";
+import { ageText, breakdown, callName, daysText, waitWords } from "./sponsor-core.js";
 
 const $ = (id) => document.getElementById(id);
 const SUGGESTED = 20;
@@ -35,7 +35,7 @@ function card(entry) {
   const name = callName(page);
   const species = animal.Type === 1 ? "dog" : "cat";
   const kind = animal.Quantity > 1 ? `${animal.Quantity} ${species}s, ` : "";
-  const count = Math.round(risk * 100);
+  const wait = waitWords(page, risk);
   const gift = breakdown(SUGGESTED, "fpx", animal, prices);
   const sponsor = make("a", { className: "main button", href: `sponsor.html${hash}`, textContent: `Sponsor ${name}` });
   sponsor.addEventListener("click", () => keepPicture(entry));
@@ -46,8 +46,8 @@ function card(entry) {
       make("p", { className: "note", textContent: `${kind}${breed}, ${ageText(animal.Age)}, ${state}` }),
       make("p", { className: "tale", textContent: page.story }),
       make("div", { className: "wait" },
-        make("meter", { min: 0, max: 100, value: count, ariaHidden: "true" }),
-        make("p", { textContent: `Of 100 similar past listings, about ${count} waited more than 100 days` })),
+        make("p", {}, make("strong", { textContent: wait.title })),
+        make("p", { textContent: wait.detail })),
       make("p", { className: "covers", textContent: `RM${SUGGESTED} covers ${daysText(gift.days)} of care, at a shelter's sponsorship rate` }),
       sponsor));
 }
