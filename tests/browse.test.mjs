@@ -14,7 +14,7 @@ test("every demo animal is valid and the longest wait comes first", () => {
   assert.equal(ranked.length, animals.length);
   assert.equal(new Set(ranked.map((r) => r.hash)).size, animals.length);
   for (let i = 1; i < ranked.length; i++) assert.ok(ranked[i - 1].risk >= ranked[i].risk);
-  assert.equal(Math.round(ranked.find((r) => r.page.name === "Kopi").risk * 100), 64); // the same as index.html shows
+  assert.equal(Math.round(ranked.find((r) => r.page.name === "Kopi").risk * 100), 64); // the same as check.html shows
 });
 
 test("broken entries are left out", (t) => {

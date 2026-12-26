@@ -20,7 +20,7 @@ const make = (tag, props = {}, ...children) => {
   return node;
 };
 
-// Hands the picture to the sponsor page, the same way index.html does.
+// Hands the picture to the sponsor page, the same way check.html does.
 function keepPicture({ hash, picture }) {
   try {
     sessionStorage.setItem("sponsor-photo", JSON.stringify({ hash, photo: picture }));

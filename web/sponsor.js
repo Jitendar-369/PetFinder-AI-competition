@@ -19,7 +19,7 @@ const load = async (path) => {
 
 const link = (text, href) => Object.assign(document.createElement("a"), { textContent: text, href });
 
-// The photo is handed over by index.html or twin.html in this tab only.
+// The photo is handed over by check.html, browse.html or twin.html in this tab only.
 function savedPhoto() {
   try {
     const saved = JSON.parse(sessionStorage.getItem("sponsor-photo"));
