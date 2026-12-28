@@ -2,6 +2,8 @@
 
 Tails Win lets people feed the rescue dogs and cats that will probably wait longest for a home. It is an entry for the [PetFinder.my - AI Fur Good](https://www.kaggle.com/competitions/petfinder-ai-fur-good) hackathon, and is not a PetFinder.my service.
 
+**Try it: https://jitendar-369.github.io/PetFinder-AI-competition/**
+
 **Payments are simulated. Nobody can be charged.**
 
 | Page | Who it's for | What it does |

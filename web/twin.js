@@ -1,7 +1,7 @@
 import { rankAnimals } from "./browse-core.js";
 import { $, load, make } from "./dom.js";
 import { drawing } from "./drawing.js";
-import { ageText, callName } from "./pet-core.js";
+import { ageText, callName, upperFirst } from "./pet-core.js";
 import { DOWNLOAD_MB, describe, modelReady, readPixels } from "./photo.js";
 import { readShared } from "./store.js";
 import { findTwins, findWaiting, guessType, showsPet } from "./twin-core.js";
@@ -65,12 +65,13 @@ function showWaiting(type, twin) {
   if (!found) return;
   const { pet: { page }, by } = found;
   const name = callName(page);
-  const why = { photo: "looks most like your pet", colour: `has the same colour as ${twin.name}` }[by] ?? "comes next in line for food";
+  const [looks, has, comes, is] = !page.name && page.animal.Quantity > 1 ? ["look", "have", "come", "are"] : ["looks", "has", "comes", "is"];
+  const why = { photo: `${looks} most like your pet`, colour: `${has} the same colour as ${twin.name}` }[by] ?? `${comes} next in line for food`;
   $("waiting-picture").replaceChildren(page.photo
     ? make("img", { src: page.photo, alt: `Photo of ${name}` }) : drawing(page.animal, waiting.findIndex((entry) => entry.page === page)));
   $("waiting-title").textContent = `Feed ${name} today`;
   $("waiting-text").textContent =
-    `${twin.name} is from a past listing, so a gift can't reach it any more. ${name} ${why} and is waiting for a home now.`;
+    `${twin.name} is from a past listing, so a gift can't reach it any more. ${upperFirst(name)} ${why} and ${is} waiting for a home now.`;
   Object.assign($("feed"), { textContent: `Feed ${name}`, href: `feed.html#pet=${page.id}` });
 }
 
