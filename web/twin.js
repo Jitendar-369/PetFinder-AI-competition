@@ -1,43 +1,20 @@
+import { rankAnimals } from "./browse-core.js";
+import { $, load, make } from "./dom.js";
+import { drawing } from "./drawing.js";
+import { ageText, callName } from "./pet-core.js";
 import { DOWNLOAD_MB, describe, modelReady, readPixels } from "./photo.js";
-import { ageText, breakdown, daysText } from "./sponsor-core.js";
-import { findTwins, guessType, showsPet } from "./twin-core.js";
+import { readShared } from "./store.js";
+import { findTwins, findWaiting, guessType, showsPet } from "./twin-core.js";
 
-const $ = (id) => document.getElementById(id);
-const SUGGESTED = 20;
 const MORE = 3;
 
-let animals;
+let animals; // the past listings with photos
+let waiting; // the pets on the list now
 let matching;
-let prices;
 let photo = null; // the photo on show: { url, label, file, numbers }
-
-const load = async (path) => {
-  const response = await fetch(path);
-  if (!response.ok) throw new Error(`${path}: ${response.status}`);
-  return response.json();
-};
-
-const make = (tag, props = {}, ...children) => {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-};
 
 const picture = ({ id }) => `twins/${id}.jpg`;
 const facts = ({ breed, Age, state }) => `${breed}, ${ageText(Age)}, ${state}`;
-
-// The sponsor page shows the photo in this tab only. Anyone who opens a shared link gets a drawing.
-function keepPhoto(animal) {
-  try {
-    sessionStorage.setItem("sponsor-photo", JSON.stringify({ hash: `#x=${animal.id}`, photo: picture(animal) }));
-  } catch (error) {
-    console.warn("The sponsor page will open with a drawing.", error);
-  }
-}
-
-const sponsorLink = (animal) => ({
-  textContent: `Sponsor ${animal.name}`, href: `sponsor.html#x=${animal.id}`, onclick: () => keepPhoto(animal),
-});
 
 function problem(text) {
   $("error").textContent = text;
@@ -80,37 +57,49 @@ async function read(file) {
   }
 }
 
+// Below the twin: a pet that can be fed today.
+function showWaiting(type, twin) {
+  const pets = waiting.filter(({ page }) => page.animal.Type === type);
+  const found = findWaiting(photo.numbers, pets, matching.match[type], matching.close, twin.coat);
+  $("waiting").hidden = !found;
+  if (!found) return;
+  const { pet: { page }, by } = found;
+  const name = callName(page);
+  const why = { photo: "looks most like your pet", colour: `has the same colour as ${twin.name}` }[by] ?? "comes next in line for food";
+  $("waiting-picture").replaceChildren(page.photo
+    ? make("img", { src: page.photo, alt: `Photo of ${name}` }) : drawing(page.animal, waiting.findIndex((entry) => entry.page === page)));
+  $("waiting-title").textContent = `Feed ${name} today`;
+  $("waiting-text").textContent =
+    `${twin.name} is from a past listing, so a gift can't reach it any more. ${name} ${why} and is waiting for a home now.`;
+  Object.assign($("feed"), { textContent: `Feed ${name}`, href: `feed.html#pet=${page.id}` });
+}
+
 function show(type) {
   const found = findTwins(photo.numbers, animals, matching.match[type]);
   const [{ animal: twin, likeness }] = found;
   const close = likeness >= matching.close;
   const group = `${found.length} ${type === 1 ? "dogs" : "cats"}`;
-  const gift = breakdown(SUGGESTED, "fpx", { Type: type, Quantity: 1 }, prices);
   document.querySelector(`#type [value="${type}"]`).checked = true;
   Object.assign($("pair-mine"), { src: photo.url, alt: photo.label });
   $("mine-name").textContent = photo.label;
   $("pair").classList.toggle("alone", !close);
-  $("gift").hidden = !close;
   if (close) {
     $("meet").textContent = `Meet ${twin.name}`;
     Object.assign($("pair-twin"), { src: picture(twin), alt: `Photo of ${twin.name}` });
     $("twin-name").textContent = twin.name;
     $("closest").textContent = `${twin.name} is the closest match of ${group}. ${facts(twin)}.`;
-    Object.assign($("sponsor"), sponsorLink(twin));
   } else {
     $("meet").textContent = "No close twin yet";
-    $("closest").textContent =
-      `None of the ${group} here looks much like this pet. Try another photo, or choose one of the nearest.`;
+    $("closest").textContent = `None of the ${group} here looks much like this pet. Try another photo.`;
   }
-  $("covers").textContent = `RM${SUGGESTED} covers ${daysText(gift.days)} of care, at a shelter's sponsorship rate`;
+  showWaiting(type, twin);
   $("next").textContent = close ? "Next closest matches" : "Nearest matches";
   $("alike").replaceChildren(...found.slice(close ? 1 : 0).slice(0, MORE).map(({ animal }) =>
     make("li", {},
       make("img", { className: "face", src: picture(animal), alt: `Photo of ${animal.name}` }),
       make("div", {},
         make("h4", { textContent: animal.name }),
-        make("p", { className: "note", textContent: facts(animal) }),
-        make("a", { className: "second button", ...sponsorLink(animal) })))));
+        make("p", { className: "note", textContent: facts(animal) })))));
   $("empty").hidden = true;
   $("filled").hidden = false;
 }
@@ -170,7 +159,12 @@ $("type").addEventListener("change", (event) => show(Number(event.target.value))
 $("size").textContent = `Downloads about ${DOWNLOAD_MB} MB the first time.`;
 
 try {
-  [{ animals }, matching, prices] = await Promise.all(["twins/animals.json", "twins/matching.json", "prices.json"].map(load));
+  const [past, numbers, model, site, { pets, food }] = await Promise.all([
+    ...["twins/animals.json", "twins/matching.json", "model.json", "site-data.json"].map(load), readShared(),
+  ]);
+  ({ animals } = past);
+  matching = numbers;
+  waiting = rankAnimals(pets, model, site, food);
   $("faces").append(make("img", { src: "twins/all.jpg", alt: "Small photos of 50 cats and 50 dogs" }));
   $("sample-list").append(...matching.samples.map((sample) => {
     const label = sample.Type === 1 ? "Sample dog" : "Sample cat";

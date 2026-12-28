@@ -1,28 +1,41 @@
 # Tails Win
 
-Tails Win helps rescuers raise money for the dogs and cats likely to wait longest for a home. It is an entry for the [PetFinder.my - AI Fur Good](https://www.kaggle.com/competitions/petfinder-ai-fur-good) hackathon, and is not a PetFinder.my service.
+Tails Win lets people feed the rescue dogs and cats that will probably wait longest for a home. It is an entry for the [PetFinder.my - AI Fur Good](https://www.kaggle.com/competitions/petfinder-ai-fur-good) hackathon, and is not a PetFinder.my service.
 
 **Payments are simulated. Nobody can be charged.**
 
 | Page | Who it's for | What it does |
 |---|---|---|
-| `index.html` | Everyone | The home page: three ways to give, and a way in for rescuers and staff |
-| `check.html` | Rescuers | Estimates the risk of waiting over 100 days, from the details and the first photo, and lists what to improve in the listing |
-| `browse.html` | Donors | Lists made-up animals, longest expected wait first, and can choose one at random, weighted by risk |
-| `feed.html` | Donors | Shows how many cats and dogs of a made-up shelter a gift feeds for a day, with a demo checkout, a card, and a link that carries on the count |
-| `twin.html` | Donors | Finds the example animals that look most like a photo of the visitor's own pet |
-| `sponsor.html` | Donors | Shows what a gift covers after fees, with a demo checkout, a shareable link and a card |
-| `review.html` | Shelter or platform staff | Flags photos and stories used on more than one sponsor page |
+| `index.html` | Everyone | The home page: three ways to give food, and a way in for rescuers and staff |
+| `browse.html` | Donors | Lists the pets. Those without food come first, then the longest expected wait. It can also choose one at random, weighted by risk |
+| `feed.html` | Donors | Feeds a whole shelter, or one pet with `#pet=<id>`. A slider shows what a gift feeds, then come a demo payment, a thank-you and a family photo to keep |
+| `twin.html` | Donors | Finds the past listing that looks most like a photo of the visitor's own pet, and a similar pet that can be fed today |
+| `check.html` | Rescuers | Estimates how long a pet may wait, says what to improve in the listing, and sends the pet to the list |
+| `review.html` | Shelter or platform staff | Shows each new pet before donors see it. Points out reused photos and stories, payment details in a story, and photos without a cat or dog |
 
-Everything runs in the visitor's browser. There is no server, database or tracking. A sponsor link carries the animal's details itself, so anyone with the link can read them.
+The models run in the visitor's browser, so a donor's photo never leaves the device. There is no tracking. The pets that rescuers send in, and the food people pay for, are kept in a free Firebase database, because every donor has to see the same list. `sponsor.html` only forwards old links.
 
 ## Run the site
 
 ```
-python -m http.server 5173 --bind 127.0.0.1 --directory web
+node tests/store-server.mjs 5173
 ```
 
-Then open http://localhost:5173. Any static host can serve the `web` folder.
+Then open http://localhost:5173. This needs Node 22 or later, and nothing to install. It serves the `web` folder with a stand-in for the shared list, which follows the same rules and forgets everything when it stops. The staff password there is `staff`. With `real` at the end of the command, the pages use the real list from `web/store.json` instead.
+
+## Set up the shared list
+
+Any static host can serve the `web` folder. `web/store.json` names the list of the live site, and your own copy needs its own. Without one, the site works with its ten made-up pets, but nobody else sees a gift or a new pet. The list needs a free Firebase project, without a payment card:
+
+1. Create a project in the [Firebase console](https://console.firebase.google.com). It doesn't need Google Analytics.
+2. Create a Firestore database: Standard edition, a location near your donors, production mode.
+3. Replace everything in its Rules tab with `firestore.rules`, and publish.
+4. Under Authentication, turn on Email/Password and add the user `staff@example.com` with a strong password. Then turn off sign-up, under Settings and User actions. Don't skip this step: until that user exists, anyone could register the address and act as staff.
+5. In the project settings, add a web app. Put its project ID and API key into `web/store.json`. The key is not a secret: the rules decide who may do what.
+
+For another staff address, change it in `firestore.rules` and `web/store.json`.
+
+The free plan allows 50,000 reads and 20,000 writes a day. A page reads every listed pet and its food once. With 30 real pets on the list, that is about 70 reads, so the free plan covers about 700 page views a day. After that, the site goes on with the made-up pets until the next day.
 
 ## Rebuild the model
 
@@ -32,7 +45,8 @@ You need Python 3.12 or later, Node 22 or later, and the competition data unzipp
 pip install -r requirements.txt
 python src/train_baseline.py      # scores against simple baselines
 python src/analyze.py             # calibration and feature importance
-python src/backtest_funding.py     # do donations reach animals that really wait?
+python src/backtest_funding.py    # do donations reach animals that really wait?
+python src/validate_order.py      # the order donors see, by the pet and how long it has waited
 python src/export_site_data.py    # web/site-data.json
 python src/export_model.py        # web/model.json
 python src/validate_abuse.py      # photo and story matching study
@@ -73,7 +87,7 @@ When no animal is close enough, the page says "No close twin yet". The line is `
 1. Replace the competition files in `data/` with new ones that keep the same names and columns: `train/train.csv`, the breed, colour and state label files, and `train_images/`. `AdoptionSpeed` must be 4 for animals not adopted after 100 days.
 2. Choose new example animals for the twin page, at the top of `src/make_twins.py`, and check that `CLOSE` still suits them.
 3. Run the commands above in order, then the tests below.
-4. Update the test results quoted at the bottom of `index.html`, `check.html`, `browse.html`, `feed.html` and `twin.html`.
+4. Update the test results quoted at the bottom of the pages.
 5. Put the `web` folder on any static host. For GitHub Pages, lock `web/twins` again first.
 
 DINOv2 itself never needs retraining. Only the photo score, the two LightGBM models and the twin matching are fitted again. The trained files are:
@@ -88,24 +102,32 @@ Everything needed to run or retrain them is open source.
 ## Tests
 
 ```
-node --test tests/pages.test.mjs     # links between the pages, and what the home page promises
-node --test tests/sponsor.test.mjs   # fees, care days, sponsor links
-node --test tests/browse.test.mjs    # donor list order, filters and the random choice
-node --test tests/feed.test.mjs      # what a gift feeds, the shelter's order and its links
-node --test tests/twin.test.mjs      # twin matching, and the example animals if web/twins is there
-node tests/parity.mjs                # browser model against Python (after export_model.py)
-node tests/photo-parity.mjs          # photo scoring against Python (needs decoded photos in outputs/photo_pixels)
-node --test tests/abuse.test.mjs     # browser matching against Python (after validate_abuse.py)
+node --test tests/*.test.mjs
+```
+
+- `pages`: links between the pages, link previews, and what the pages promise
+- `pet`: a pet's details, its link, and the words donors read
+- `browse`: the order of the list, filters and the random choice
+- `feed`: what a gift feeds, and who eats first
+- `store`: the shared list, used by a donor, a rescuer, a staff member and a cheat
+- `twin`: twin matching, and the example animals if `web/twins` is there
+- `abuse`: reuse checks, compared with Python if `src/validate_abuse.py` has run
+
+Two more compare the browser with Python:
+
+```
+node tests/parity.mjs          # the model, after export_model.py
+node tests/photo-parity.mjs    # the photo score, needs decoded photos in outputs/photo_pixels
 ```
 
 ## Known limits
 
 - The model describes patterns in old listings. It can't show that a change gets an animal adopted sooner.
 - Nobody verifies rescuers. A live version would need identity checks and payment against receipts.
+- Payments are pretend, so anyone can add food to the shared count. The rules only keep each gift to a normal size. In a live version, only the payment provider's confirmation would add food.
+- Anyone can send a pet to the staff's queue, so a bot could fill it. A sign-in for rescuers or Firebase App Check would stop that.
 - Reuse checks miss mirrored and heavily cropped photos, and any fake with its own photo and story.
-- People opening a shared sponsor link don't see the photo, because photos are never uploaded.
 - The twin page has only 50 cats and 50 dogs. About 1 pet in 25 has no close match, and the page says so.
-- `feed.html` counts only the gifts made in one browser and in the link that was opened. One count for everyone needs a server.
 - There is no donation data, so how many people would give is an assumption.
 
 Price sources and dates are in `web/prices.json`. The method and results are in `notebooks/tails-win.ipynb`.

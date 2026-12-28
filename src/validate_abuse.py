@@ -9,6 +9,7 @@ import argparse
 import base64
 import io
 import json
+import re
 import unicodedata
 import zlib
 from concurrent.futures import ThreadPoolExecutor
@@ -73,6 +74,14 @@ EDITS = {
 def normal_text(text):
     kept = "".join(c for c in unicodedata.normalize("NFKC", text).lower() if unicodedata.category(c)[0] in "LN")
     return kept
+
+
+# Must match hasContact in web/abuse.js.
+CONTACT = re.compile(r"(?:[0-9][\s.()-]{0,2}){9}|@|https?:|www\.|\bwa\.me", re.IGNORECASE)
+
+
+def has_contact(text):
+    return bool(CONTACT.search(unicodedata.normalize("NFKC", text)))
 
 
 def grams(text):

@@ -2,25 +2,31 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' https://firestore.googleapis.com; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Check a listing: Tails Win</title>
-<meta name="description" content="Estimate how likely a dog or cat is to wait over 100 days for adoption, and see what to improve in the listing.">
+<title>Add a cat or dog: Tails Win</title>
+<meta name="description" content="For rescuers: add a cat or dog so that donors can pay for its food, and see what to improve in the listing.">
+<meta property="og:title" content="Add a cat or dog: Tails Win">
+<meta property="og:description" content="For rescuers: add a cat or dog so that donors can pay for its food, and see what to improve in the listing.">
+<meta property="og:image" content="https://jitendar-369.github.io/PetFinder-AI-competition/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="coin.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<p class="demo-bar"><strong>Demo:</strong> payments are pretend. Nothing is paid out.</p>
+
 <header class="top">
   <p class="brand"><a href="index.html"><img src="coin.svg" alt="" width="40" height="40"> Tails Win</a></p>
-  <h1>Check a listing</h1>
-  <p class="lead">Enter a dog or cat you are listing. You'll see how often similar animals waited more than 100 days, and what to improve in the listing.</p>
+  <h1>Add a cat or dog</h1>
+  <p class="lead">For rescuers. Donors can then pay for its food. You also see how long it may wait for a home, and what to improve in the listing.</p>
 </header>
 
 <main>
   <form id="form" novalidate>
     <div class="form-head">
-      <h2>The animal</h2>
+      <h2>1. The pet</h2>
       <button type="button" class="quiet" id="sample">Fill in a made-up example</button>
     </div>
 
@@ -33,77 +39,84 @@
     <div class="grid">
       <label class="wide">Name <span class="hint">Leave empty if there isn't one yet</span>
         <input name="Name" maxlength="80" autocomplete="off"></label>
+      <label class="wide">Photos <span class="hint">Donors see the first one</span>
+        <input id="files" type="file" accept="image/*" multiple></label>
+      <div class="thumbs wide" id="thumbs" hidden></div>
       <label>Age <input name="AgeValue" type="number" min="0" step="1" inputmode="numeric" required></label>
       <label>Age in <select name="AgeUnit"><option value="1">Months</option><option value="12">Years</option></select></label>
       <label>Main breed <select name="Breed1"></select></label>
-      <label>Second breed <select name="Breed2"></select></label>
-      <label>Animals in this listing <input name="Quantity" type="number" min="1" max="20" step="1" value="1" inputmode="numeric" required></label>
-      <label>Sex <select name="Gender"><option value="1">Male</option><option value="2">Female</option><option value="3">Mixed group</option></select></label>
-      <label>Adult size <select name="MaturitySize"><option value="1">Small</option><option value="2" selected>Medium</option><option value="3">Large</option><option value="4">Extra large</option></select></label>
-      <label>Fur length <select name="FurLength"><option value="1">Short</option><option value="2">Medium</option><option value="3">Long</option></select></label>
+      <label>State <select name="State"></select></label>
       <label>Main colour <select name="Color1"></select></label>
       <label>Second colour <select name="Color2"></select></label>
-      <label>Third colour <select name="Color3"></select></label>
-      <label>State <select name="State"></select></label>
+      <label>Waiting for a home since <span class="hint">Leave empty if it is new</span>
+        <input name="Since" type="date" min="2010-01-01"></label>
+      <label class="wide">Description <span class="hint">Donors see the first 400 characters. Leave out phone numbers and links</span>
+        <textarea name="Description" rows="5" maxlength="6000"></textarea></label>
     </div>
 
-    <h2>Health</h2>
-    <div class="grid">
-      <label>Vaccinated <select name="Vaccinated"><option value="1">Yes</option><option value="2">No</option><option value="3" selected>Not sure</option></select></label>
-      <label>Dewormed <select name="Dewormed"><option value="1">Yes</option><option value="2">No</option><option value="3" selected>Not sure</option></select></label>
-      <label>Sterilised <select name="Sterilized"><option value="1">Yes</option><option value="2">No</option><option value="3" selected>Not sure</option></select></label>
-      <label>Condition <select name="Health"><option value="1">Healthy</option><option value="2">Minor injury</option><option value="3">Serious injury</option></select></label>
-    </div>
-
-    <h2>The listing</h2>
-    <div class="grid">
-      <label class="wide">Photos <span class="hint">Photos stay on this device.</span>
-        <input id="files" type="file" accept="image/*" multiple></label>
-      <div class="thumbs wide" id="thumbs" hidden></div>
-      <label class="wide check" id="look-row" hidden><input type="checkbox" id="look" checked>
-        <span>Use the first photo in the estimate <span class="hint" id="look-hint"></span></span></label>
-      <label>Number of photos <input name="PhotoAmt" type="number" min="0" max="30" step="1" value="0" inputmode="numeric" required></label>
-      <label>Number of videos <input name="VideoAmt" type="number" min="0" max="8" step="1" value="0" inputmode="numeric" required></label>
-      <label>Adoption fee in RM <input name="Fee" type="number" min="0" max="3000" step="1" value="0" inputmode="numeric" required></label>
-      <label class="wide">Description
-        <textarea name="Description" rows="6" maxlength="6000"></textarea></label>
-    </div>
+    <details id="more">
+      <summary>More details <span class="hint">These make the guess better</span></summary>
+      <div class="grid">
+        <label>Animals in this listing <input name="Quantity" type="number" min="1" max="20" step="1" value="1" inputmode="numeric" required></label>
+        <label>Sex <select name="Gender"><option value="1">Male</option><option value="2">Female</option><option value="3">Mixed group</option></select></label>
+        <label>Second breed <select name="Breed2"></select></label>
+        <label>Third colour <select name="Color3"></select></label>
+        <label>Adult size <select name="MaturitySize"><option value="1">Small</option><option value="2" selected>Medium</option><option value="3">Large</option><option value="4">Extra large</option></select></label>
+        <label>Fur length <select name="FurLength"><option value="1">Short</option><option value="2">Medium</option><option value="3">Long</option></select></label>
+        <label>Vaccinated <select name="Vaccinated"><option value="1">Yes</option><option value="2">No</option><option value="3" selected>Not sure</option></select></label>
+        <label>Dewormed <select name="Dewormed"><option value="1">Yes</option><option value="2">No</option><option value="3" selected>Not sure</option></select></label>
+        <label>Sterilised <select name="Sterilized"><option value="1">Yes</option><option value="2">No</option><option value="3" selected>Not sure</option></select></label>
+        <label>Condition <select name="Health"><option value="1">Healthy</option><option value="2">Minor injury</option><option value="3">Serious injury</option></select></label>
+        <label>Photos in the listing <input name="PhotoAmt" type="number" min="0" max="30" step="1" value="0" inputmode="numeric" required></label>
+        <label>Videos in the listing <input name="VideoAmt" type="number" min="0" max="8" step="1" value="0" inputmode="numeric" required></label>
+        <label>Adoption fee in RM <input name="Fee" type="number" min="0" max="3000" step="1" value="0" inputmode="numeric" required></label>
+        <label class="wide check"><input type="checkbox" id="look" checked>
+          <span>Let the AI look at the first photo <span class="hint" id="look-hint"></span></span></label>
+      </div>
+    </details>
 
     <p class="error" id="error" role="alert" hidden></p>
-    <button type="submit" class="main" id="submit" disabled>Loading…</button>
+    <button type="submit" class="main big" id="submit" disabled>Loading…</button>
   </form>
 
   <section class="result" id="result" aria-live="polite" tabindex="-1">
     <div id="empty">
-      <h2>Your result</h2>
-      <p>Fill in the details and check the listing. The estimate appears here.</p>
+      <h2>2. How long may it wait?</h2>
+      <p>Fill in the details first. Then the answer appears here, and you can send the pet to donors.</p>
     </div>
     <div id="filled" hidden>
-      <p class="stale" id="stale" hidden>You changed the details. Check the listing again to update this.</p>
+      <p class="stale" id="stale" hidden>You changed the details. Press "See how long it may wait" again.</p>
       <h2 id="band"></h2>
       <div class="dots" id="dots" role="img"></div>
       <p class="reading" id="reading"></p>
       <p class="note" id="photo-note" role="status" hidden></p>
       <p class="note" id="rare" hidden></p>
-      <h3>Listing checklist</h3>
+
+      <form class="send" id="send" novalidate>
+        <h2 id="send-title"></h2>
+        <p id="send-text"></p>
+        <label class="check"><input type="checkbox" id="mine"> <span>I look after this pet, and I may share its photo.</span></label>
+        <p class="error" id="send-error" role="alert" hidden></p>
+        <button type="submit" class="main big" id="send-button"></button>
+        <button type="button" class="second" id="alone" hidden>Make a page without the list</button>
+      </form>
+
+      <h3>What to improve in the listing</h3>
       <ul id="checklist"></ul>
-      <p class="note">These are patterns in past listings. They can't show that a change will get this animal adopted sooner.</p>
-      <div class="fund" id="fund">
-        <h3>Raise money for care</h3>
-        <p>Make a page where people can sponsor this listing. It uses the details you entered, with the first 400 characters of the description.</p>
-        <button type="button" class="main" id="sponsor">Make a sponsor page</button>
-      </div>
+      <p class="note">These are patterns in past listings. They can't show that a change will get this animal adopted sooner. A better listing doesn't move the pet back in the line for food.</p>
     </div>
   </section>
 </main>
 
 <footer>
-  <h2>How to read the estimate</h2>
+  <h2>What happens to your details</h2>
+  <p>Until you press "Send", everything stays in your browser. Then the details, the first 400 characters of the description and a small copy of the first photo are stored in a Google database, so that donors can see them. Hidden information in the photo, such as the place, is removed. Please leave out people's names, phone numbers and addresses. A person looks at every pet before donors see it.</p>
+  <h2>How to read the guess</h2>
   <p>The model learned from 14,993 past PetFinder.my listings shared for a Kaggle competition. It looks for patterns such as age, breed and number of photos. In testing on rescuers it had never seen, 59% of the animals it ranked in the highest-risk fifth did wait over 100 days, compared with 28% overall. It is wrong often enough that it should never decide an animal's care.</p>
-  <p>If you add photos, a second model also looks at the first one. In the same test, that raised the share that really waited from 66% to 69% of the animals ranked in the top tenth. It can't say what makes a photo work, and it doesn't check that the picture shows an animal, so use a clear photo of the animal you are listing.</p>
-  <p>Always record health details truthfully, even if the estimate rises. Sterilised animals waited longer in these listings, which doesn't mean sterilising an animal makes it wait.</p>
-  <p>Everything runs in your browser. What you enter is not sent to us. If you make a sponsor page, its link contains the animal's details, so anyone with the link can read them. This is an independent hackathon project, not a PetFinder.my service.</p>
+  <p>If you add photos, a second model also looks at the first one. In the same test, that raised the share that really waited from 66% to 69% of the animals ranked in the top tenth. It can't say what makes a photo work.</p>
+  <p>Always give health details truthfully, even if the guess gets worse. Sterilised animals waited longer in these listings, which doesn't mean sterilising an animal makes it wait.</p>
+  <p>This is an independent hackathon project, not a PetFinder.my service.</p>
 </footer>
-<script type="module" src="app.js"></script>
+<script type="module" src="check.js"></script>
 </body>
 </html>

@@ -1,7 +1,8 @@
-// The shelter and the counting behind "Feed them all". No DOM here, so Node can test it.
+// The shelter behind "Feed them all": who is in line for food, and who gets a gift. No DOM here, so Node can test it.
 import { rankAnimals } from "./browse-core.js";
-import { afterFee } from "./sponsor-core.js";
+import { daysLeft, SHARED } from "./food-core.js";
 
+const EACH = 50; // dogs, and as many cats
 const NAMES = `Apam Asam Bambu Bayam Belang Biji Bintang Boba Buih Bulan Bunga Caramel Cendol Chico Cili Coco Comel Cookie
   Daun Debu Dodol Donat Durian Embun Gebu Ginger Gula Halia Honey Hujan Jagung Jambu Jelly Jingga Kacang Kapas Karipap Kaya
   Keju Keladi Kelapa Kentang Kerepek Keria Ketupat Kicap Kiwi Kuih Kunyit Labu Laksa Lemang Limau Lobak Lucky Madu Mangga
@@ -9,19 +10,27 @@ const NAMES = `Apam Asam Bambu Bayam Belang Biji Bintang Boba Buih Bulan Bunga C
   Pumpkin Ragi Rambutan Rojak Roti Sagu Salji Santan Sawi Senja Serai Sirap Soya Sunny Susu Tapioca Taufu Tebu Teh Timun
   Toffee Ubi Wafer Waffle Zaitun`.split(/\s+/);
 
-// 50 dogs and 50 cats in line for food, all made up and the same on every visit.
-// Dogs and cats take turns, and in each the longest expected wait comes first.
-export function makeShelter(model, site) {
+const kindOf = ({ page }) => page.animal.Type;
+const sizeOf = ({ page }) => page.animal.Quantity;
+const petsIn = (list) => list.reduce((sum, entry) => sum + sizeOf(entry), 0);
+
+// How many pets of a type there are, 0 for both. With days, only the ones that have food on that day, where 0 is today.
+export const countPets = (shelter, { type = 0, days, ahead = 0 } = {}) =>
+  petsIn(shelter.filter((entry, i) => (!type || kindOf(entry) === type) && (!days || days[i] > ahead)));
+
+// 50 dogs and 50 cats, all made up and the same on every visit.
+function madeUpPets() {
   let seed = 1;
   const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
   const pick = (...list) => list[Math.floor(random() * list.length)];
-  const animals = NAMES.map((name, i) => {
+  return NAMES.map((name, i) => {
     const Type = 1 + (i % 2);
     const FurLength = pick(1, 1, 1, 2, 2, 3);
     const Age = pick(2, 3, 5, 8, 12, 18, 24, 36, 48, 60, 72, 96);
     return {
       name,
-      story: `${name} is ${pick("calm", "playful", "shy at first", "friendly")} and ${pick("likes people", "sleeps a lot", "loves food")}.`,
+      madeUp: true,
+      waited: pick(1, 4, 9, 16, 25, 36, 49, 64),
       Type,
       Age,
       Breed1: Type === 1 ? 307 : [266, 265, 264][FurLength - 1], // mixed breed, or domestic short, medium or long hair
@@ -39,46 +48,65 @@ export function makeShelter(model, site) {
       State: 41326,
       Quantity: 1,
       Fee: 0,
-      PhotoAmt: pick(1, 2, 3, 4, 5, 6),
+      PhotoAmt: 3,
       VideoAmt: 0,
+      story: "",
     };
   });
-  const ranked = rankAnimals(animals, model, site);
-  const [dogs, cats] = [1, 2].map((type) => ranked.filter(({ page }) => page.animal.Type === type));
-  return dogs.flatMap((dog, i) => (random() < 0.5 ? [dog, cats[i]] : [cats[i], dog]));
 }
 
-// How many pets a gift feeds for a day, after the payment fee. Amounts in RM.
-export function fedBy(amount, prices, method = "fpx") {
-  const food = prices.shelter_food;
-  const { fee, net } = afterFee(amount, method, prices);
-  return { fee, net, count: Math.floor((net * (food.dogs + food.cats)) / food.per_day) };
+// The pets donors can browse, and made-up ones that fill the shelter up to 50 dogs and 50 cats. listed comes from
+// rankAnimals. The longest expected wait comes first, with dogs and cats taking turns.
+export function makeShelter(model, site, listed = []) {
+  const extra = rankAnimals(madeUpPets(), model, site);
+  const [dogs, cats] = [1, 2].map((type) => {
+    const mine = listed.filter((entry) => kindOf(entry) === type);
+    const room = Math.max(0, EACH - petsIn(mine));
+    const fill = extra.filter((entry) => kindOf(entry) === type).slice(0, room).map((entry) => ({ ...entry, extra: true }));
+    return [...mine, ...fill].sort((a, b) => b.risk - a.risk);
+  });
+  const line = [];
+  while (dogs.length || cats.length) line.push(...dogs.splice(0, 1), ...cats.splice(0, 1));
+  return line;
 }
 
-// days[i] is how many days of food pet i has. Each day of food goes to the pet that has the fewest,
-// and among those to the first in line. Type 0 is both, 1 dogs, 2 cats.
+// Each day of food goes to the pet that has the fewest, and among those to the first in line. Animals listed as a group
+// eat together, or not at all. days[i] is how many days of food place i in the line has. Type 0 is both, 1 dogs, 2 cats.
 export function feed(days, shelter, count, type = 0) {
   const next = [...days];
-  const group = shelter.flatMap(({ page }, i) => (!type || page.animal.Type === type ? [i] : []));
   const meals = [];
-  while (meals.length < count) {
-    const i = group.reduce((best, j) => (next[j] < next[best] ? j : best));
-    meals.push({ i, day: next[i] });
+  const group = shelter.flatMap((entry, i) => (!type || kindOf(entry) === type ? [i] : []));
+  for (let left = count; left > 0;) {
+    const fits = group.filter((i) => sizeOf(shelter[i]) <= left);
+    if (!fits.length) break;
+    const i = fits.reduce((best, j) => (next[j] < next[best] ? j : best));
+    meals.push({ i, day: next[i], pets: sizeOf(shelter[i]) });
     next[i]++;
+    left -= sizeOf(shelter[i]);
   }
   return { days: next, meals };
 }
 
-// The link holds two totals. Pets are always fed in the same order, so these bring back who has food.
-export function encodeFed(days, shelter) {
-  const total = (type) => days.reduce((sum, n, i) => sum + (shelter[i].page.animal.Type === type ? n : 0), 0);
-  return `#dogs=${total(1)}&cats=${total(2)}`;
+// Who has food now. food holds what people paid for, by id. The extras share theirs from the front of the line.
+export function startDays(shelter, food, day) {
+  const days = shelter.map(({ extra, page }) => (extra ? 0 : daysLeft(food[page.id], page.madeUp, day)));
+  for (const type of [1, 2]) {
+    const extras = shelter.flatMap((entry, i) => (entry.extra && kindOf(entry) === type ? [i] : []));
+    const meals = daysLeft(food[SHARED[type]], true, day);
+    extras.forEach((i, place) => { days[i] = Math.ceil((meals - place) / extras.length); });
+  }
+  return days.map((n) => Math.max(0, n));
 }
 
-// Anyone can write a link, so it is checked. Returns null if anything is off.
-export function decodeFed(hash, shelter) {
-  const params = new URLSearchParams(hash.replace(/^#/, ""));
-  const totals = ["dogs", "cats"].map((key) => params.get(key) ?? "");
-  if (!totals.every((n) => /^\d{1,4}$/.test(n))) return null;
-  return totals.reduce((days, n, i) => feed(days, shelter, Number(n), i + 1).days, shelter.map(() => 0));
+// What to save for a gift: how many more days of food each pet gets, or how many meals the extras share.
+export function giftParts(meals, shelter) {
+  const parts = new Map();
+  for (const { i } of meals) {
+    const { extra, page } = shelter[i];
+    const who = extra ? SHARED[page.animal.Type] : page.id;
+    const part = parts.get(who) ?? { who, meals: 0, madeUp: Boolean(page.madeUp) };
+    part.meals++;
+    parts.set(who, part);
+  }
+  return [...parts.values()];
 }

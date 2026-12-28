@@ -1,248 +1,255 @@
-import { drawing } from "./drawing.js";
-import { decodeFed, encodeFed, feed, fedBy, makeShelter } from "./feed-core.js";
-import { ageText } from "./sponsor-core.js";
+// feed.html feeds the whole shelter. With #pet=<id> it is the page of one pet.
+import { longWait, rankAnimals } from "./browse-core.js";
+import { $, link, load } from "./dom.js";
+import { countPets, feed, giftParts, makeShelter, startDays } from "./feed-core.js";
+import { amountFor, daysLeft, fedBy, MOST, today, untilText } from "./food-core.js";
+import { startGiving } from "./give.js";
+import { showMine } from "./mine.js";
+import { callName, decodeLink, factsText, plural, speciesOf, upperFirst, waitWords } from "./pet-core.js";
+import { giveFood, myPet, readOne, readShared } from "./store.js";
 
-const $ = (id) => document.getElementById(id);
-const give = $("give");
-const payment = $("payment");
-const PETS = ["cats and dogs", "dogs", "cats"]; // by type, 0 for both
 const list = new Intl.ListFormat("en-GB");
-const rm = (n) => `RM${n.toFixed(2)}`;
+const params = new URLSearchParams(location.hash.slice(1));
+const onePet = params.has("pet") || params.has("a");
+const QUICK = [10, 20, 50]; // RM
 
+let model;
+let site;
 let prices;
-let shelter;
-let tiles;
-let start; // how many days of food each pet had when the page opened
-let days; // and how many it has now
-let day; // the day shown on the wall, 0 is today
-let timer;
+let shared; // { pets, food, online }, what everyone sees
+let everyone; // the pets of the list, longest expected wait first
 
-const load = async (path) => {
-  const response = await fetch(path);
-  if (!response.ok) throw new Error(`${path}: ${response.status}`);
-  return response.json();
-};
-
-const link = (text, href) => Object.assign(document.createElement("a"), { textContent: text, href });
-const when = (n = day) => ["today", "for tomorrow"][n] ?? `for day ${n + 1}`;
-const haveFood = () => days.filter((n) => n > day).length;
-
-// For example "13 cats and dogs", or "1 cat". Takes places in line.
-function counted(places) {
-  const types = new Set(places.map((i) => shelter[i].page.animal.Type));
-  const name = PETS[types.size === 1 ? [...types][0] : 0];
-  return `${places.length} ${places.length === 1 ? name.slice(0, -1) : name}`;
-}
-
-function tile({ page: { animal, name } }, i) {
-  const small = document.createElement("canvas");
-  Object.assign(small, { width: 128, height: 112, title: `${name}, ${ageText(animal.Age)}` });
-  const picture = drawing(animal, i + animal.PhotoAmt, { at: [320, 215, 1.2] });
-  small.getContext("2d").drawImage(picture, 46, 0, 548, 480, 0, 0, 128, 112);
-  return small;
-}
-
-// One step at a time: choosing, paying, or the thanks.
-const show = (step) => [give, payment, $("thanks")].forEach((each) => { each.hidden = each !== step; });
-
-function chosen(amount = Number(give.elements.amount.value)) {
-  return { amount, ...fedBy(amount, prices, payment.elements.method.value) };
-}
-
-function refresh() {
-  const { amount, fee, net, count } = chosen();
-  const text = `RM${amount} feeds ${count} ${PETS[give.elements.type.value]} for a day`;
-  $("feeds").textContent = text;
-  $("covers").textContent = text;
-  $("go").textContent = `Feed ${count}`;
-  for (const { value, labels } of give.elements.amount) {
-    labels[0].querySelector("small").textContent = `feeds ${chosen(Number(value)).count}`;
-  }
-  $("bill-gift").textContent = rm(amount);
-  $("bill-fee").textContent = rm(fee);
-  $("bill-net").textContent = rm(net);
-  $("pay").textContent = `Simulate RM${amount} payment`;
-}
-
-function wallNote() {
-  const left = days.length - haveFood();
-  const ahead = days.filter((n) => n > day + 1).length;
-  const extra = ahead ? ` ${ahead} also ${ahead === 1 ? "has" : "have"} food ${when(day + 1)}.` : "";
-  if (!left) return `Every pet has food ${when()}.${extra}`;
-  const gifts = Math.ceil(left / fedBy(20, prices).count);
-  const more = left < days.length ? " more" : "";
-  return `Pets light up when their food is paid for. ${gifts}${more} ${gifts === 1 ? "gift of RM20 feeds" : "gifts of RM20 feed"} all ${days.length} for a day.${extra}`;
-}
-
-function paint() {
-  clearInterval(timer);
-  const text = `${haveFood()} of ${days.length} fed ${when()}`;
-  tiles.forEach((canvas, i) => canvas.classList.toggle("fed", days[i] > day));
-  $("count").textContent = text;
-  $("wall").setAttribute("aria-label", text);
-  $("left").textContent = wallNote();
-}
-
-// The newly fed pets light up one after another.
-function lightUp(places) {
-  if (!places.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return paint();
-  let shown = haveFood() - places.length;
-  const queue = [...places];
-  timer = setInterval(() => {
-    if (!queue.length) return paint();
-    tiles[queue.shift()].classList.add("fed", "pop");
-    $("count").textContent = `${++shown} of ${days.length} fed ${when()}`;
-  }, Math.min(110, 2200 / places.length));
-}
-
-// Counts what this visitor gave since the page opened, for the day on the wall.
-function cardText() {
-  const mine = days.flatMap((n, i) => (start[i] <= day && n > day ? [i] : []));
-  const left = days.length - haveFood();
-  return left
-    ? [`I fed ${counted(mine)} ${when()}.`, `${left} to go. Who's next?`]
-    : [`All ${days.length} pets are fed ${when()}.`, `I fed ${mine.length} of them. Who feeds them ${day ? "next" : "tomorrow"}?`];
-}
-
-function showThanks(meals, { amount, fee, net }) {
-  const places = [...new Set(meals.map(({ i }) => i))];
-  const perDay = [...new Set(meals.map((meal) => meal.day))]
-    .map((n) => `${meals.filter((meal) => meal.day === n).length} ${when(n)}`);
-  const names = [...places.slice(0, 3).map((i) => shelter[i].page.name), `${places.length - 3} others`];
-  $("fed").textContent = `You fed ${counted(meals.map(({ i }) => i))}`;
-  $("who").textContent = `${perDay.length > 1 ? `That is ${list.format(perDay)}. ` : ""}${list.format(names)} were next in line. The AI puts pets that are likely to wait longest for a home first.`;
-  $("money").textContent =
-    `No money moved. In a live version, ${rm(net)} of your RM${amount} would go to the shelter, and ${rm(fee)} to the payment fee.`;
-  [$("card-title").textContent, $("card-text").textContent] = cardText();
-  $("next").textContent = haveFood() < days.length
-    ? `Send the link to a friend. They start at ${haveFood()}, not at 0.`
-    : `Send the link to a friend. They carry on with the food ${when(day + 1)}.`;
-  $("status").textContent = "";
-}
-
-function drawCard() {
-  const [size, margin, gap, height] = [1080, 60, 8, 64];
-  const across = size - margin * 2;
-  const width = (across - gap * 9) / 10;
-  const canvas = Object.assign(document.createElement("canvas"), { width: size, height: size });
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#e9f0f5";
-  ctx.fillRect(0, 0, size, size);
-  tiles.forEach((picture, i) => {
-    const [x, y] = [margin + (i % 10) * (width + gap), margin + Math.floor(i / 10) * (height + gap)];
-    ctx.drawImage(picture, 0, 6, 128, (128 * height) / width, x, y, width, height);
-    if (days[i] > day) return;
-    ctx.globalCompositeOperation = "saturation"; // grey, and then pale
-    ctx.fillStyle = "#888888";
-    ctx.fillRect(x, y, width, height);
-    ctx.globalCompositeOperation = "source-over";
-    ctx.fillStyle = "rgb(233 240 245 / 0.7)";
-    ctx.fillRect(x, y, width, height);
-  });
-  const write = (text, y, fontSize, weight, color) => {
-    ctx.fillStyle = color;
-    do ctx.font = `${weight} ${fontSize}px system-ui, "Segoe UI", sans-serif`;
-    while (ctx.measureText(text).width > across && --fontSize > 20);
-    ctx.fillText(text, margin, y);
-  };
-  const [title, text] = cardText();
-  write(title, 858, 76, 700, "#14263a");
-  write(text, 928, 50, 600, "#0b6262");
-  write("Tails Win hackathon demo with a made-up shelter. No real payments.", 1032, 30, 400, "#4b5d70");
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No image"))), "image/png"));
-}
-
-function choose() {
-  show(give);
-  give.querySelector("[name=amount]:checked").focus();
-}
-
-give.addEventListener("input", refresh);
-give.addEventListener("submit", (event) => {
-  event.preventDefault();
-  show(payment);
-  payment.focus({ preventScroll: true });
-  payment.scrollIntoView({ block: "nearest" });
-});
-
-$("back").addEventListener("click", choose);
-
-// Pets get food only after the payment. It is simulated, so it always goes through.
-payment.addEventListener("input", refresh);
-payment.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const gift = chosen();
-  const given = feed(days, shelter, gift.count, Number(give.elements.type.value));
-  days = given.days;
-  history.replaceState(null, "", encodeFed(days, shelter)); // so a reload, or the copied link, keeps the count
-  showThanks(given.meals, gift);
-  show($("thanks"));
-  $("thanks").focus({ preventScroll: true });
-  $("shelter").scrollIntoView({ block: "nearest" });
-  lightUp(given.meals.filter((meal) => meal.day === day).map(({ i }) => i));
-});
-
-$("more").addEventListener("click", () => {
-  day = Math.min(...days);
-  $("sent").hidden = true;
-  paint();
-  choose();
-});
-
-$("copy").addEventListener("click", async () => {
+// Keeps a gift for everyone. Resolves to false if the shared list can't be reached.
+async function keep(parts) {
   try {
-    await navigator.clipboard.writeText(location.href);
-    $("status").textContent = "Link copied.";
-  } catch {
-    $("status").textContent = "Couldn't copy. Copy the address from your browser's address bar instead.";
-  }
-});
-
-$("save").addEventListener("click", async () => {
-  try {
-    const url = URL.createObjectURL(await drawCard());
-    Object.assign(document.createElement("a"), { href: url, download: "feed-them-all.png" }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-    $("status").textContent = "Card downloaded.";
+    Object.assign(shared.food, await giveFood(parts));
+    return true;
   } catch (error) {
-    console.error(error);
-    $("status").textContent = "Couldn't make the card. Reload the page and try again.";
+    console.warn("Couldn't save the gift.", error);
+    return false;
   }
-});
+}
 
-addEventListener("hashchange", () => location.reload());
+// The buttons above the typed amount. The last one is the biggest gift that makes sense.
+const quickAmounts = (last, lastWords, words) => [
+  ...QUICK.filter((rm) => rm < last).map((rm) => [rm, words(fedBy(rm, prices).meals)]), [last, lastWords],
+];
 
-try {
-  const [model, site, priceData] = await Promise.all(["model.json", "site-data.json", "prices.json"].map(load));
-  prices = priceData;
-  shelter = makeShelter(model, site);
-  const sent = decodeFed(location.hash, shelter);
-  start = sent ?? shelter.map(() => 0);
-  days = start;
-  day = Math.min(...days);
-  tiles = shelter.map(tile);
-  $("wall").replaceChildren(...tiles);
+function feedAll() {
+  const shelter = makeShelter(model, site, everyone);
+  let days = startDays(shelter, shared.food, today());
+  const type = () => Number($("give").elements.type.value);
+  const total = () => countPets(shelter, { type: type() });
+  const needFood = () => total() - countPets(shelter, { type: type(), days });
+  const counted = (n) => `${n} ${["pet", "dog", "cat"][type()]}${n === 1 ? "" : "s"}`;
+
+  function showToday() {
+    const all = countPets(shelter);
+    const fed = countPets(shelter, { days });
+    $("fed-today").textContent = `${fed} of ${all} pets have food today.`;
+    $("still").textContent = fed < all ? `${all - fed} to go.` : "New gifts now pay for tomorrow.";
+    Object.assign($("bar"), { max: all, value: fed });
+    $("next").textContent = `Next in line: ${list.format(feed(days, shelter, 4).meals.map(({ i }) => shelter[i].page.name))}.`;
+  }
+
+  function plan(meals) {
+    const given = feed(days, shelter, meals, type());
+    const pets = given.meals.reduce((sum, meal) => sum + meal.pets, 0);
+    const perDay = [...new Set(given.meals.map((meal) => meal.day))].map((ahead) => [
+      given.meals.filter((meal) => meal.day === ahead).reduce((sum, meal) => sum + meal.pets, 0),
+      ["today", "tomorrow"][ahead] ?? `on ${untilText(ahead + 1)}`,
+    ]);
+    const names = given.meals.map(({ i }) => shelter[i].page.name);
+    const shown = names.length > 4 ? [...names.slice(0, 3), `${pets - 3} others`] : names;
+    const tails = plural(pets, "tail");
+    return {
+      show: pets,
+      line: given.meals.flatMap((meal) => Array(meal.pets).fill(shelter[meal.i].page.animal)),
+      picture: `${counted(pets)} in a garden, wagging their tails`,
+      sentence: `feeds ${counted(pets)} for a day`,
+      detail: perDay.length > 1 || perDay[0]?.[1] !== "today" ? list.format(perDay.map(([n, when]) => `${n} ${when}`)) : "",
+      button: `Feed ${counted(pets)}`,
+      title: `You keep ${tails} wagging!`,
+      text: `Thank you so much! ${list.format(shown)} ${pets === 1 ? "has" : "have"} food because of you.`,
+      medal: "And you win too: you are their best human! Tap a pet to pat it.",
+      photo: { title: (name) => `${name || "I"} ${name ? "keeps" : "keep"} ${tails} wagging!`, text: `${counted(pets)} got a day of food.` },
+      after: given.days,
+      parts: giftParts(given.meals, shelter),
+    };
+  }
+
+  async function save({ after, parts }) {
+    days = after;
+    showToday();
+    const kept = await keep(parts);
+    if (kept) days = startDays(shelter, shared.food, today()); // others may have given meanwhile
+    showToday();
+    return kept;
+  }
+
+  const giving = startGiving({
+    prices,
+    hosts: [],
+    least: () => 1,
+    most: () => Math.min(MOST, total()),
+    plan,
+    save,
+    quick: () => {
+      const hungry = needFood() || total();
+      const last = Math.min(MOST, hungry);
+      const words = last < hungry ? counted(last) : last < total() ? `last ${last}` : `all ${last}`;
+      return quickAmounts(amountFor(last, prices), words, counted);
+    },
+  });
+  document.title = "Feed them all: Tails Win";
+  $("type").addEventListener("change", giving.restart);
+  for (const id of ["type", "today", "line"]) $(id).hidden = false;
+  showToday();
+}
+
+// Finds the pet of this page: from the list, from this device if nobody has checked it yet, or from an older link.
+async function findPet() {
+  const id = params.get("pet");
+  if (!id) {
+    const page = decodeLink(location.hash, model.features, site);
+    return page && { page, risk: longWait(model, site.order, page.animal, page.waited), left: 0 };
+  }
+  const place = everyone.findIndex(({ page }) => page.id === id) + 1;
+  const listed = everyone[place - 1];
+  if (listed?.page.madeUp) return listed;
+  const { pet, food } = shared.online && /^[a-z2-7]{20}$/.test(id) ? await readOne(id) : {};
+  Object.assign(shared.food, food);
+  const best = pet ?? myPet(id);
+  const [found] = best ? rankAnimals([best], model, site, shared.food) : [];
+  return found && { ...found, place, home: best.home, shown: best.shown };
+}
+
+function feedPet({ page, risk, left, home, shown, place }) {
+  const { animal, id, madeUp, photo, story } = page;
+  const { Quantity } = animal;
+  const who = callName(page);
+  const Who = upperFirst(who);
+
+  $("title").textContent = home ? `${Who} found a home!` : `Feed ${who}`;
+  document.title = `${$("title").textContent.replace("!", "")}: Tails Win`;
+  $("lead").textContent = Quantity > 1 ? factsText(page) : `${upperFirst(speciesOf(animal))}, ${factsText(page)}`;
+  $("lead").hidden = false;
+  $("other").textContent = "Feed another pet";
+  $("about").hidden = false;
+  $("page").classList.add("one");
+  $("page").classList.toggle("pictured", Boolean(photo));
+  if (photo) Object.assign($("photo"), { src: photo, alt: `Photo of ${who}`, hidden: false });
+  $("story").textContent = story;
+  $("story").hidden = !story;
+  $("source").textContent = madeUp
+    ? `${Who} is made up, so that everyone can try this. The food starts again at zero every day.`
+    : !id ? "These details come from the link you opened. Nobody has checked them, and a gift here isn't counted."
+      : shown ? "A rescuer sent in these details, and a person looked at them first. In a live version, the rescuer would be checked too before any money is paid out."
+        : "You sent in these details. A person looks at them before donors do.";
+
+  function showFood() {
+    const gifts = shared.food[id]?.gifts;
+    $("food-now").textContent = left
+      ? `Has food until ${untilText(left)}${gifts ? `, from ${plural(gifts, "gift")}` : ""}.`
+      : "No food paid for yet. Yours could be the first.";
+  }
+  if (id && myPet(id)) showMine({ page, who: Who, shown, place, of: everyone.length, left: () => left, home });
+
+  if (home) {
+    $("wait").textContent = "Gifts now go to the pets that are still waiting.";
+    $("gift").hidden = true;
+    return;
+  }
+  const { so, next, chance } = waitWords(page, risk);
+  $("wait").textContent = `${so}.${next ? ` ${next} (${chance}).` : ""}`;
+  showFood();
+
+  const room = () => Math.min(MOST, (MOST - left) * Quantity); // meals
+  const full = () => {
+    if (room() > 0) return false;
+    $("full").replaceChildren(`${Who} has food until ${untilText(left)}. That is as far ahead as a gift can go. `,
+      link("Feed the others", "feed.html"));
+    $("full").hidden = false;
+    $("give").hidden = true;
+    return true;
+  };
+
+  startGiving({
+    prices,
+    hosts: Array(Math.min(6, Quantity)).fill(animal),
+    least: () => Quantity,
+    most: () => Math.max(Quantity, room()),
+    plan(meals) {
+      const more = Math.max(1, Math.floor(meals / Quantity));
+      const until = untilText(left + more);
+      return {
+        show: more * Quantity,
+        picture: `${Who} in a garden with ${plural(more * Quantity, "bowl")} of food`,
+        sentence: `feeds ${who} for ${plural(more, "day")}`,
+        detail: `until ${until}`,
+        button: `Feed ${who}`,
+        title: Quantity > 1 ? `You keep ${Quantity} tails wagging!` : `You keep ${who}'s tail wagging!`,
+        text: `Thank you so much! ${Who} ${page.name || Quantity === 1 ? "has" : "have"} food until ${until} because of you.`,
+        medal: `And you win too: you are ${who}'s best human! Tap ${Quantity > 1 ? "a pet to pat it" : `${who} for a pat`}.`,
+        photo: { title: (name) => `${name || "I"} fed ${who}!`, text: `${Who} ${page.name || Quantity === 1 ? "has" : "have"} food until ${until}.` },
+        parts: [{ who: id, meals: more, madeUp: Boolean(madeUp) }],
+        more,
+      };
+    },
+    async save({ more, parts }) {
+      left = Math.min(MOST, left + more);
+      const kept = !id || await keep(parts);
+      if (id && kept) left = daysLeft(shared.food[id], madeUp);
+      showFood();
+      return kept;
+    },
+    quick: () => {
+      const days = Math.floor(room() / Quantity);
+      const feeds = (meals) => plural(Math.floor(meals / Quantity), "day");
+      return quickAmounts(amountFor(days * Quantity, prices), plural(days, "day"), feeds);
+    },
+  });
+  if (!full()) $("more").addEventListener("click", full);
+}
+
+function showNotes() {
   const { shelter_food: food, payment: fees } = prices;
   const month = new Date(food.published).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
   $("food-note").append(
-    `Food costs about ${rm(food.per_day / (food.dogs + food.cats))} a day for each animal here. That is the average at the `,
+    `Food costs about RM${(food.per_day / (food.dogs + food.cats)).toFixed(2)} a day for each animal here. That is the average at the `,
     link("Seberang Perai SPCA in Penang", food.url),
     `, which spends about RM${food.per_day.toLocaleString("en")} a day to feed ${food.dogs.toLocaleString("en")} dogs and ${food.cats} cats (${month}). A dog probably costs a little more than that, and a cat a little less. The `,
     link("payment fee", fees.url),
-    ` is taken off first: ${rm(fees.fpx.fixed)} for online banking, or ${fees.card.percent}% on Malaysian cards. Tails Win takes nothing.`,
+    ` is taken off first: RM${fees.fpx.fixed.toFixed(2)} for online banking, or ${fees.card.percent}% on Malaysian cards. Tails Win takes nothing. Dollars use the rate of 16 December 2026.`,
   );
-  if (location.hash.length > 1) {
-    $("sent").textContent = !sent ? "This link is damaged, so the count starts at 0."
-      : day ? "In the link you opened, every pet already has food today. Carry on from there!"
-        : `The link you opened starts with ${haveFood()} pets already fed. Carry on from there!`;
-    $("sent").hidden = false;
+  $("notes").hidden = false;
+}
+
+function showMissing(title, text) {
+  $("title").textContent = title;
+  $("missing-text").textContent = text;
+  $("missing").hidden = false;
+}
+
+addEventListener("hashchange", () => location.reload());
+if (onePet) $("title").textContent = "Loading…";
+
+try {
+  [model, site, prices, shared] = await Promise.all([
+    ...["model.json", "site-data.json", "prices.json"].map(load), readShared({ photos: false }),
+  ]);
+  everyone = rankAnimals(shared.pets, model, site, shared.food);
+  const pet = onePet ? await findPet() : null;
+  if (onePet && !pet) {
+    showMissing("This pet isn't here", "It may still be waiting for a check, or the link is damaged.");
+  } else {
+    $("page").hidden = false;
+    if (pet) feedPet(pet);
+    else feedAll();
+    showNotes();
   }
-  paint();
-  refresh();
-  $("go").disabled = false;
 } catch (error) {
   console.error(error);
-  $("feeds").textContent = "The shelter couldn't load. Check your connection and reload the page.";
-  $("shelter").hidden = true;
+  $("page").hidden = true;
+  showMissing("This page couldn't load", "Check your connection and reload the page.");
 }

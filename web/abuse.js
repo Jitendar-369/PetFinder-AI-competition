@@ -1,4 +1,4 @@
-// Reuse checks for sponsor pages. No DOM here, so Node can test it.
+// Finds photos and stories that were used before. No DOM here, so Node can test it.
 // Limits come from src/validate_abuse.py.
 
 export const PHOTO_LIMIT = 40; // of 256 bits
@@ -58,6 +58,10 @@ export function textOverlap(a, b) {
   for (const gram of a) if (b.has(gram)) shared += 1;
   return shared / (a.size + b.size - shared);
 }
+
+// Phone numbers, bank accounts, mail addresses and links. A story doesn't need them, and a cheat would use them to get
+// money outside the site.
+export const hasContact = (text) => /(?:[0-9][\s.()-]{0,2}){9}|@|https?:|www\.|\bwa\.me/i.test(text.normalize("NFKC"));
 
 // entries: [{ bits, grams, hasPhoto }]. Returns one list of findings per entry.
 export function findReuse(entries) {

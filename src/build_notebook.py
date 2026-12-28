@@ -38,24 +38,25 @@ code = lambda text: cells.append(new_code_cell(text.strip()))
 md("""
 # Tails Win: who will wait longest, and can we trust the page asking for help?
 
-Tails Win helps rescuers raise money for the animals likely to wait longest. A rescuer enters a listing, sees its long-wait risk and what to improve, then makes a sponsor page. Donors can sponsor one animal, find one that looks like their own pet, or feed many at once. Staff check pages for reused photos before any payout.
+Tails Win lets people feed the rescue dogs and cats that will probably wait longest for a home. A rescuer adds a pet, sees how long it may wait and what to improve in the listing, and sends it to a shared list. A person checks each new pet. Then donors can feed one pet, a whole shelter, or a pet that looks like their own.
 
 This notebook contains the analysis behind each part:
 
 1. **Long-wait model:** which animals are still unadopted after 100 days?
-2. **Error analysis:** where is it right, wrong and overconfident, and do gifts reach the animals that wait?
-3. **Listing checklist:** which advice does the data support, and which would do harm?
-4. **Browser export:** the model runs on the visitor's device, so there is no prediction server.
-5. **Reuse checks:** can we spot copied photos and stories?
-6. **Costs and funds:** what would have to be true for this to pay its way?
-7. **Photo score:** does looking at the first photo improve the estimate?
-8. **Twin page:** can the site find an animal that looks like the donor's own pet?
+2. **Error analysis:** where is it right, wrong and overconfident?
+3. **The order donors see:** do gifts reach the animals that wait, without punishing a rescuer for a better listing?
+4. **Listing checklist:** which advice does the data support, and which would do harm?
+5. **Browser export:** the model runs on the visitor's device, so there is no prediction server.
+6. **Checks on new pets:** can we spot copied photos and stories?
+7. **Costs and funds:** what does a gift feed, and what would have to be true for this to pay its way?
+8. **Photo score:** does looking at the first photo improve the estimate?
+9. **Twin page:** can the site find an animal that looks like the donor's own pet?
 
-**Data:** past listings and photos from PetFinder.my, the starter data of this competition. Section 7 also downloads my compressed copy of an openly licensed image model. Nothing is fetched from PetFinder.my's website.
+**Data:** past listings and photos from PetFinder.my, the starter data of this competition. Section 8 also downloads my compressed copy of an openly licensed image model. Nothing is fetched from PetFinder.my's website.
 """)
 
 code("""
-import io, json, time, unicodedata, zlib
+import io, json, re, time, unicodedata, zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -202,76 +203,6 @@ display(triage.round(3))
 ''')
 
 md("""
-**Would donations reach the right animals?** Suppose donors fund only the listings ranked first. I count how many of those animals really waited over 100 days, and compare the model with rules a shelter could use without one. Every ranking is made on rescuers the method never saw, and intervals come from resampling whole rescuers.
-""")
-
-code(copy("backtest_funding.py", "SHARES", "hit_rate", "groups_by_score", "weighted_hit_rate") + '''
-
-
-rankings = {"no ranking": np.zeros(len(y)), "oldest first": x["Age"].to_numpy(dtype=float), "age group": preds["age only"],
-            "logistic regression": preds["logistic regression"], "LightGBM": preds["LightGBM"]}
-funding = pd.DataFrame({f"top {s:.0%} funded": {m: hit_rate(y, r, s) for m, r in rankings.items()} for s in SHARES})
-display(funding.round(3))
-print(funding.round(3).to_string())
-
-owner = pd.factorize(df["RescuerID"])[0]
-rng = np.random.default_rng(42)
-ranked = {m: groups_by_score(y, rankings[m]) for m in ("LightGBM", "age group", "logistic regression")}
-gains = {(b, s): [] for b in ("age group", "logistic regression") for s in SHARES}
-for _ in range(1000):
-    weight = np.bincount(rng.integers(owner.max() + 1, size=owner.max() + 1), minlength=owner.max() + 1)[owner]
-    rate = {(m, s): weighted_hit_rate(r, weight, s) for m, r in ranked.items() for s in SHARES}
-    for b, s in gains:
-        gains[b, s].append(rate["LightGBM", s] - rate[b, s])
-for (b, s), values in gains.items():
-    print(f"LightGBM minus {b}, top {s:.0%}: 95% interval {np.percentile(values, 2.5):+.3f} to {np.percentile(values, 97.5):+.3f}")
-''')
-
-md("""
-**Reading this.** The model is useful for deciding who to help first, and poor as a verdict on one animal. Even in the highest-risk fifth, about four in ten did not wait over 100 days. The rescuer's page gives a frequency, not a yes or no, and says it should never decide an animal's care.
-
-**Are the words on the donor cards true?** Donors read a sentence before any number. From 60%, a card says the animal "will probably wait over 3 months for a home". Up to 40%, it "will probably find a home within 3 months". In between, it "could wait". How often did each come true?
-""")
-
-code(copy("validate_twins.py", "interval") + '''
-
-
-percent = np.floor(p * 100 + 0.5)  # the site rounds first
-said = np.select([percent >= 60, percent > 40], ["will probably wait over 3 months", "could wait over 3 months"],
-                 "will probably find a home within 3 months")
-came_true = np.where(percent > 40, y, 1 - y)
-rows = []
-for sentence in ("will probably wait over 3 months", "could wait over 3 months", "will probably find a home within 3 months"):
-    those = said == sentence
-    low, high = interval(came_true[those], rescuers[those])
-    rows.append({"the card says": sentence, "listings": those.sum(), "came true": came_true[those].mean(), "low": low, "high": high})
-display(pd.DataFrame(rows).set_index("the card says").round(3))
-''')
-
-md("""
-**Who gets fed first?** On the feeding page, one gift feeds many animals of a shelter for a day. Dogs and cats take turns, and in each the longest expected wait comes first. The shelter on the page is made up, so here I draw 5,000 shelters of 50 dogs and 50 cats from the past listings. How many of the animals that one gift feeds really waited over 100 days?
-""")
-
-code("""
-FED = {10: 6, 20: 13, 50: 34, 100: 69}  # animals that a gift in RM feeds for a day, worked out in section 6
-kinds = [np.flatnonzero(x["Type"] == kind) for kind in (1, 2)]
-rng = np.random.default_rng(0)
-waited = []
-for _ in range(5000):
-    drawn = [rng.choice(kind, 50, replace=False) for kind in kinds]
-    line = np.stack([rows[np.argsort(-p[rows], kind="stable")] for rows in drawn], axis=1)
-    cat_first = rng.random(50) < 0.5
-    line[cat_first] = line[cat_first, ::-1]
-    waited.append(y[line.ravel()])
-waited = np.array(waited)
-fed = [{"gift": f"RM{gift}", "animals fed": n, "really waited over 100 days": waited[:, :n].mean()} for gift, n in FED.items()]
-display(pd.DataFrame([*fed, {"gift": "everyone in the shelter", "animals fed": 100, "really waited over 100 days": waited.mean()}])
-        .set_index("gift").round(3))
-""")
-
-md("""
-A shelter feeds every animal either way. The order only decides whose food is paid for first.
-
 **What the model relies on.** I shuffle one column at a time in the held-out folds and record how far ROC AUC falls.
 """)
 
@@ -297,7 +228,134 @@ plt.show()
 """)
 
 md("""
-## 3. Listing checklist: what the data supports
+## 3. The order donors see
+
+On the site, pets without food come first, and then the longest expected waits. The estimate above can't set that order as it is, for two reasons.
+
+**A better listing would cost a pet its place.** The site asks rescuers for more photos and a longer text. Both lower the estimate, so the pet would move back in line for food. For the order, I hold everything a rescuer can improve at a typical value: photos, videos, text length, name and fee. What is left is the pet itself, such as its age, breed, health and state.
+
+**A pet that has already waited is likelier to wait long**, because the quick adoptions are over by then. If *p* is the chance on the first day, and *s* is the share of adopted pets that were still waiting after this many days, the chance becomes *p* / (*p* + (1 - *p*) *s*).
+""")
+
+code(copy("validate_order.py", "LISTING", "DAYS", "SEEN_AFTER", "typical_listing", "quick_left", "after_waiting") + '''
+
+
+speed = df["AdoptionSpeed"].to_numpy()
+itself, after = np.zeros(len(y)), np.zeros((len(y), len(SEEN_AFTER)))
+for train, valid in folds:
+    model = fit_lightgbm(x.iloc[train], y[train])
+    rows = x.iloc[valid]
+    same = rows.assign(**typical_listing(x.iloc[train])).astype(rows.dtypes.to_dict())
+    itself[valid] = model.predict_proba(same)[:, 1]
+    after[valid] = after_waiting(itself[valid][:, None], np.array(SEEN_AFTER), quick_left(speed[train]))
+print("Typical listing:", typical_listing(x))
+print("Adopted pets still waiting, by day:", {days: f"{share:.0%}" for days, share in quick_left(speed)})
+''')
+
+md("""
+**Would donations reach the right animals?** Suppose donors feed only the pets ranked first. I count how many of those really waited over 100 days, and compare the model with rules a shelter could use without one. Every ranking is made on rescuers the method never saw.
+""")
+
+code(copy("backtest_funding.py", "SHARES", "hit_rate", "groups_by_score", "weighted_hit_rate") + '''
+
+
+rankings = {"no ranking": np.zeros(len(y)), "oldest first": x["Age"].to_numpy(dtype=float), "age group": preds["age only"],
+            "logistic regression": preds["logistic regression"], "LightGBM, whole listing": preds["LightGBM"],
+            "LightGBM, the pet itself": itself}
+funding = pd.DataFrame({f"top {s:.0%}": {m: hit_rate(y, r, s) for m, r in rankings.items()} for s in SHARES})
+funding["ROC AUC"] = {m: roc_auc_score(y, r) for m, r in rankings.items()}
+display(funding.round(3))
+''')
+
+md("""
+The site uses the last row. Is it really better than the simpler rules, and what does leaving out the listing cost? I resample whole rescuers and show 95% intervals for the difference, in percentage points.
+""")
+
+code("""
+owner = pd.factorize(df["RescuerID"])[0]
+rng = np.random.default_rng(42)
+ranked = {m: groups_by_score(y, r) for m, r in rankings.items()}
+pairs = [("LightGBM, the pet itself", "age group"), ("LightGBM, the pet itself", "logistic regression"),
+         ("LightGBM, the pet itself", "LightGBM, whole listing"), ("LightGBM, whole listing", "age group")]
+gains = {(a, b, s): [] for a, b in pairs for s in SHARES}
+for _ in range(1000):
+    weight = np.bincount(rng.integers(owner.max() + 1, size=owner.max() + 1), minlength=owner.max() + 1)[owner]
+    rate = {(m, s): weighted_hit_rate(r, weight, s) for m, r in ranked.items() for s in SHARES}
+    for a, b, s in gains:
+        gains[a, b, s].append(100 * (rate[a, s] - rate[b, s]))
+display(pd.DataFrame({f"top {s:.0%}": {f"{a}, minus {b}": "{:+.1f} to {:+.1f}".format(*np.percentile(gains[a, b, s], [2.5, 97.5]))
+                                       for a, b in pairs} for s in SHARES}))
+""")
+
+md("""
+**Reading this.** The model is useful for deciding who to help first, and poor as a verdict on one animal. Even in the highest-risk fifth, more than four in ten did not wait over 100 days. Leaving out the listing costs a little accuracy. I accept that, because otherwise the checklist would work against the pets it should help.
+
+**Does the wait make the order better?** The data only says whether an animal was adopted on the first day, within 7, 30 or 90 days, or not within 100. So I look at every pet again after 7 and after 30 days, if it was still there.
+""")
+
+code("""
+still = np.stack([speed >= 0, speed > 1, speed > 2], axis=1)
+display(pd.DataFrame([{"day": day, "pets still waiting": still[:, i].sum(), "predicted without the wait": itself[still[:, i]].mean(),
+                       "predicted with the wait": after[still[:, i], i].mean(), "really waited over 100 days": y[still[:, i]].mean()}
+                      for i, day in enumerate(SEEN_AFTER)]).set_index("day").round(3))
+
+# A shelter has new pets and old ones, so each pet is seen on one of these days, if it is still there.
+visit, row = np.random.default_rng(7).integers(len(SEEN_AFTER), size=len(y)), np.arange(len(y))
+here, risk = still[row, visit], after[row, visit]
+orders = {"the wait alone": visit.astype(float), "the pet itself": itself, "the pet itself and its wait": risk}
+print(f"A mixed shelter of {here.sum():,} pets, of which {y[here].mean():.1%} waited over 100 days")
+display(pd.DataFrame({name: {**{f"top {s:.0%}": hit_rate(y[here], r[here], s) for s in SHARES}, "ROC AUC": roc_auc_score(y[here], r[here])}
+                      for name, r in orders.items()}).T.round(3))
+""")
+
+md("""
+With the wait, the predicted shares match the real ones, and the order gets a little better.
+
+**Are the words on the donor cards true?** Donors read a sentence, with the number behind it. From 60%, a card says the pet "will probably wait over 3 months in all". Up to 40%, it "will probably find a home within 3 months". In between, it "could wait". How often did each come true in this mixed shelter?
+""")
+
+code(copy("validate_twins.py", "interval") + '''
+
+
+percent = np.floor(risk[here] * 100 + 0.5)  # the site rounds first
+said = np.select([percent >= 60, percent > 40], ["will probably wait over 3 months", "could wait over 3 months"],
+                 "will probably find a home within 3 months")
+came_true = np.where(percent > 40, y[here], 1 - y[here])
+rows = []
+for sentence in ("will probably wait over 3 months", "could wait over 3 months", "will probably find a home within 3 months"):
+    those = said == sentence
+    low, high = interval(came_true[those], rescuers[here][those])
+    rows.append({"the card says": sentence, "pets": those.sum(), "came true": came_true[those].mean(), "low": low, "high": high})
+display(pd.DataFrame(rows).set_index("the card says").round(3))
+''')
+
+md("""
+**Who gets fed first?** On "Feed them all", one gift feeds many pets of a shelter for a day. Dogs and cats take turns, and in each the longest expected wait comes first. I draw 5,000 shelters of 50 dogs and 50 cats from the mixed shelter above. How many of the pets that the first gift feeds really waited over 100 days?
+""")
+
+code("""
+FED = {10: 6, 20: 13, 50: 34, 100: 69}  # pets that a gift in RM feeds for a day, worked out in section 7
+kinds = [np.flatnonzero(here & (x["Type"] == kind)) for kind in (1, 2)]
+rng = np.random.default_rng(0)
+waited = []
+for _ in range(5000):
+    drawn = [rng.choice(kind, 50, replace=False) for kind in kinds]
+    line = np.stack([rows[np.argsort(-risk[rows], kind="stable")] for rows in drawn], axis=1)
+    cat_first = rng.random(50) < 0.5
+    line[cat_first] = line[cat_first, ::-1]
+    waited.append(y[line.ravel()])
+waited = np.array(waited)
+fed = [{"gift": f"RM{gift}", "pets fed": n, "really waited over 100 days": waited[:, :n].mean()} for gift, n in FED.items()]
+display(pd.DataFrame([*fed, {"gift": "everyone in the shelter", "pets fed": 100, "really waited over 100 days": waited.mean()}])
+        .set_index("gift").round(3))
+""")
+
+md("""
+A shelter feeds every animal either way. The order only decides whose food is paid for first.
+""")
+
+md("""
+## 4. Listing checklist: what the data supports
 
 A tempting feature is "change a field and watch your score improve". The data shows why that would be harmful.
 """)
@@ -343,7 +401,7 @@ display(rates(length).rename_axis("description length").round(3))
 md("""
 These are associations. A rescuer with time to take five photos may differ in other ways too. The site says so next to the checklist.
 
-## 4. Browser export
+## 5. Browser export
 
 The final model trains on every listing and is saved as plain trees. The site walks them in about 20 lines of JavaScript. Here I walk the same file in Python and compare it with LightGBM.
 """)
@@ -375,14 +433,16 @@ assert gap < 1e-9
 ''')
 
 md("""
-## 5. Reuse checks before a payout
+## 6. Checks on new pets
 
-Anyone can make a sponsor page, so a live version must not pay out automatically. The site's review page compares waiting pages with each other:
+Anyone can send a pet to the list, so a person looks at each one before donors see it. The staff page compares them all and points out four things:
 
-- **Photos:** a 256-bit fingerprint records whether each of 16 x 16 blocks is brighter than the block to its right. Copies differ in few bits.
-- **Stories:** the share of 5-character sequences two descriptions have in common. Characters work for Malay, English and Chinese without a word splitter.
+- **A photo used twice:** a 256-bit fingerprint records whether each of 16 x 16 blocks is brighter than the block to its right. Copies differ in few bits.
+- **A similar story:** the share of 5-character sequences two stories have in common. Characters work for Malay, English and Chinese without a word splitter.
+- **Contact details in a story:** a phone number, bank account, mail address or link could lead donors to pay outside the site.
+- **No cat or dog in the photo:** section 9 counts how often this is wrong about photos that do show one.
 
-There are no fraud labels in this data, so I measure two things:
+There are no fraud labels in this data. For the copies, I measure two things:
 
 - **Catch rate:** how many edited copies are still matched?
 - **Matches between different rescuers:** an upper bound on false alarms, because some of those really are reposts.
@@ -418,46 +478,67 @@ print("Photo pairs from different rescuers by distance:",
       {f"{a}-{b}": int(((d >= a) & (d <= b)).sum()) for a, b in ((0, 20), (21, 40), (41, 50), (51, 60))})
 """)
 
+code(copy("validate_abuse.py", "CONTACT", "has_contact") + '''
+
+
+stories = df["Description"].fillna("")
+asks = stories.str.contains(r"\\b(?:call|sms|whatsapp|contact|text me)\\b", case=False)
+print(f"{asks.mean():.0%} of past stories ask people to call, text or get in touch")
+print(f"{stories.map(has_contact).mean():.1%} contain a long number, a mail address or a link, "
+      f"and {stories.str.contains('[0-9]{7}').mean():.2%} a phone number")
+''')
+
 md("""
 **Photo limit: 40 bits.** Every cross-rescuer pair up to 50 bits was checked by eye. All 28 pairs at 20 bits or less were the same picture, sometimes with a caption added. There were none from 21 to 40. Every pair from 41 to 50 was two different pictures, mostly similar floors and rooms. Both halves were used before settling on 40, so treat the lack of false alarms as encouraging rather than proven. The pairs aren't shown here because some include people.
 
 **Story limit: 0.3.** Matches are often innocent. Many come from a few rescue groups sharing a template, which is also why the two halves differ. A similar story therefore only asks staff to look closer. It never holds a page.
 
+**Contact details.** Many past stories ask people to call or text, but the numbers themselves are missing. They were evidently removed before the data was shared, so I can't test this warning here. It could appear often, and it only asks staff to look closer.
+
 **What gets through.** Mirrored photos, crops of more than a few percent, and any fake with its own photo and story. A match isn't proof of fraud either, since two people may be helping the same litter. A person always decides. Confirming a rescuer's identity and paying against receipts would be needed before real money moves, and neither is built.
 
-## 6. Costs and funds
+## 7. Costs and funds
 
-I have no donation data, so the share of users who give is an **assumption**, shown as a range. Prices are published figures collected in December 2026.
+A gift pays for food, and nothing else. All prices are published figures, collected in December 2026.
 
-- **Payment fee:** RM1.25 for each FPX payment ([Billplz Basic](https://main.billplz.com/pricing)).
-- **Care:** RM120 a month for a dog, at [SPCA Kota Kinabalu's sponsorship rate](https://newswav.com/article/urgent-spca-plea-to-help-sponsor-strays-A2512_NJEaZX) (December 2025). The same shelter's full running cost is about RM290 a month per animal.
-- **Food:** RM2,500 a day for 1,750 animals at the [Seberang Perai SPCA in Penang](https://www.freemalaysiatoday.com/category/nation/2026/07/27/how-penang-animal-shelter-with-no-kill-policy-cares-for-1700-strays) (July 2026), or about RM1.43 each. People also give that shelter rice, milk and pet food, so the real cost is higher.
-- **Inference:** RM0, because predictions run on the visitor's device.
-- **Hosting:** the site is a set of static files. I show RM0 for a free plan and RM50 a month as a cautious paid case.
+- **Food:** RM2,500 a day for 1,750 animals at the [Seberang Perai SPCA in Penang](https://www.freemalaysiatoday.com/category/nation/2026/07/27/how-penang-animal-shelter-with-no-kill-policy-cares-for-1700-strays) (July 2026), or about RM1.43 each. People also give that shelter rice, milk and pet food, so the real cost is higher. [H.O.P.E. in Johor](https://thesmartlocal.my/hope-animal-shelter/amp/) spent about RM1.44 each (2020).
+- **Payment fee:** RM1.25 by online banking (FPX), or 1.8% by Malaysian card ([Billplz Basic](https://main.billplz.com/pricing)).
+- **Predictions:** RM0, because they run on the visitor's device.
+- **Hosting:** the site is a set of static files, which free hosts serve.
+- **Shared list:** pets and gifts are kept in Firebase. Its [free plan](https://firebase.google.com/pricing) allows 50,000 reads a day. With 30 real pets on the list, a page needs about 70 reads, so that covers about 700 page views a day. Beyond that, Google lists [US$0.03 per 100,000 reads](https://cloud.google.com/firestore/pricing), before regional differences.
+
+I show RM0 for these free plans, and RM50 a month as a cautious paid case. Not counted is the time of the person who checks each new pet.
 """)
 
 code("""
-GIFT, FEE, DOG_DAY, USERS = 20, 1.25, 120 / 30, 1000
-rows = []
-for share in (0.002, 0.005, 0.01, 0.02):
-    gifts = USERS * share
-    net = gifts * (GIFT - FEE)
-    rows.append({"share who give (assumed)": f"{share:.1%}", "gifts": gifts, "given (RM)": gifts * GIFT,
-                 "after fees (RM)": net, "after RM50 hosting (RM)": net - 50, "dog care days, free hosting": net / DOG_DAY})
-display(pd.DataFrame(rows).set_index("share who give (assumed)").round(1))
-print(f"Gifts of RM{GIFT} needed to cover RM50 hosting: {int(np.ceil(50 / (GIFT - FEE)))} a month")
-print(pd.DataFrame({"gift (RM)": [5, 10, 20, 50]}).assign(**{"fee share": lambda t: (FEE / t["gift (RM)"]).map("{:.1%}".format)}).to_string(index=False))
-
-FOOD_DAY, FOOD_ANIMALS = 2500, 1750
-feeds = {gift: int((gift - FEE) * FOOD_ANIMALS / FOOD_DAY) for gift in FED}
-assert feeds == FED
-print("One gift feeds for a day:", ", ".join(f"RM{gift} {n} animals" for gift, n in feeds.items()))
+FOOD = 2500 / 1750  # RM a day for one animal
+FEES = {"online banking": lambda gift: 1.25, "card": lambda gift: 0.018 * gift}
+feeds = {gift: int((gift - FEES["online banking"](gift)) / FOOD) for gift in FED}
+assert feeds == FED  # as on the site
+print("One gift by online banking feeds for a day:", ", ".join(f"RM{gift} {n} pets" for gift, n in feeds.items()))
+display(pd.DataFrame({f"RM{gift}": {f"fee, {way}": f"{fee(gift) / gift:.1%}" for way, fee in FEES.items()} for gift in (5, 10, 20, 50, 100)}))
 """)
 
 md("""
-The flat fee takes a quarter of an RM5 gift, so the site starts at RM10 and suggests RM20.
+The fixed fee takes a quarter of an RM5 gift, so the site accepts no less than that and suggests RM20.
 
-## 7. Does looking at the photo help?
+**Would it pay its way?** I have no donation data, so the share of users who give is an **assumption**, shown as a range for 1,000 users a month.
+""")
+
+code("""
+GIFT, USERS = 20, 1000
+net = GIFT - FEES["online banking"](GIFT)
+rows = []
+for share in (0.002, 0.005, 0.01, 0.02):
+    gifts = USERS * share
+    rows.append({"share who give (assumed)": f"{share:.1%}", "gifts": gifts, "given (RM)": gifts * GIFT, "after fees (RM)": gifts * net,
+                 "days of food for one pet": gifts * FED[GIFT], "after RM50 hosting (RM)": gifts * net - 50})
+display(pd.DataFrame(rows).set_index("share who give (assumed)").round(2))
+print(f"Gifts of RM{GIFT} needed to cover RM50 hosting: {int(np.ceil(50 / net))} a month")
+""")
+
+md("""
+## 8. Does looking at the photo help?
 
 Everything above only counts photos. Here a small pretrained image model, DINOv2 (ViT-S/14, Apache 2.0 licence), describes each listing's first photo with 384 numbers. I compressed it to 23 MB so it can run in a visitor's browser ([export code](https://github.com/Jitendar-369/PetFinder-AI-competition/blob/main/src/export_photo_model.py)). It was not trained on this competition's data.
 
@@ -486,7 +567,7 @@ SIZE = 224
 
 
 def describe(paths):
-    """For each photo, the model's 384 numbers. For section 8 also its colours and its fingerprint."""
+    """For each photo, the model's 384 numbers. For section 9 also its colours and its fingerprint."""
     import onnxruntime as ort
     options = ort.SessionOptions()
     options.intra_op_num_threads = 1
@@ -547,9 +628,9 @@ print(f"Largest gap between predicted and actual in any tenth: {(check['predicte
 ''')
 
 md("""
-**What this does and doesn't show.** The photo adds real information about which listings wait. It can't say why: the score mixes the animal's looks, the picture's quality and the setting. So the site uses it for the estimate only, and never tells a rescuer that a different photo would get an animal adopted sooner.
+**What this does and doesn't show.** The photo adds real information about which listings wait. It can't say why: the score mixes the animal's looks, the picture's quality and the setting. So the site uses it only for the estimate a rescuer sees, and never says that a different photo would get an animal adopted sooner. It plays no part in the order donors see, because then a better photo could cost a pet its place.
 
-## 8. Can the site find a look-alike?
+## 9. Can the site find a look-alike?
 
 On the twin page, a donor adds a photo of their own cat or dog and meets the animal that looks most like it. The same image model turns both photos into 384 numbers. Then two fitted steps decide which numbers matter:
 

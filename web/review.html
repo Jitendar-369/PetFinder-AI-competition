@@ -2,57 +2,51 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Payout review: Tails Win</title>
+<title>Check new pets: Tails Win</title>
 <link rel="icon" href="coin.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<p class="demo-bar"><strong>Demo:</strong> no payments exist, and nothing here is saved.</p>
-
 <header class="top">
   <p class="brand"><a href="index.html"><img src="coin.svg" alt="" width="40" height="40"> Tails Win</a></p>
-  <h1>Check sponsor pages before paying out</h1>
-  <p class="lead">For shelter or platform staff. Add the pages waiting for a payout, and this finds photos and stories used more than once.</p>
+  <h1>Check new pets</h1>
+  <p class="lead">For shelter staff. Donors see a pet only after you have looked at it. The computer points out reused photos and stories, and anything else that looks odd.</p>
 </header>
 
 <main class="review">
-  <section class="result">
-    <form id="add" class="plain" novalidate>
-      <div class="form-head">
-        <h2>Add a page</h2>
-        <button type="button" class="quiet" id="batch">Load a made-up batch</button>
-      </div>
-      <div class="grid">
-        <label class="wide">Sponsor link <input id="link" type="text" autocomplete="off" spellcheck="false"></label>
-        <label class="wide">Photo from the rescuer <span class="hint">Compared on this device and never uploaded</span>
-          <input id="file" type="file" accept="image/*"></label>
-      </div>
-      <p class="error" id="add-error" role="alert" hidden></p>
-      <button type="submit" class="main" id="add-button" disabled>Loading…</button>
+  <section class="result" id="door">
+    <form id="enter" class="plain" novalidate>
+      <h2>Staff sign-in</h2>
+      <label>Password <input id="password" type="password" autocomplete="current-password"></label>
+      <p class="error" id="enter-error" role="alert" hidden></p>
+      <button type="submit" class="main" id="enter-button">Open the list</button>
     </form>
+    <div class="plain">
+      <h2>Just looking?</h2>
+      <p>Try the check with four made-up pets. One of them uses a stolen photo.</p>
+      <button type="button" class="second" id="batch" disabled>Loading…</button>
+    </div>
   </section>
 
   <section class="result">
-    <div class="form-head">
-      <h2 id="summary" aria-live="polite">No pages added yet</h2>
-      <button type="button" class="quiet" id="clear" hidden>Clear all</button>
-    </div>
+    <h2 id="summary" aria-live="polite">No pets to show yet</h2>
     <ol id="pages"></ol>
   </section>
 </main>
 
 <footer>
   <h2>What a person still has to do</h2>
-  <p>A page with no match isn't proven honest. This only compares the pages added here, so a new fake with its own photo will pass. Before any real payout, staff would confirm who the rescuer is and pay against a vet or food receipt. Neither step is built in this demo.</p>
+  <p>A pet with no match isn't proven honest. This only compares the pets on the list, so a new fake with its own photo will pass. Before any real payout, staff would confirm who the rescuer is and pay against a food receipt. Neither step is built in this demo.</p>
   <h2>How reliable the matching is</h2>
-  <p><strong>Photos:</strong> among 14,652 past listings, it found 28 pairs where different accounts used the same photo. We looked at all 28, and each was the same picture. Some were probably innocent, such as two people helping the same litter.</p>
+  <p><strong>Photos:</strong> among 14,652 past listings, it found 28 pairs where different accounts used the same photo. All 28 were checked by eye, and each was the same picture. Some were probably innocent, such as two people helping the same litter.</p>
   <p>On edited copies of 1,500 photos, it caught at least 99% that had been resized, compressed or brightened. It caught only about half with a 3% crop on each side, and almost none that were mirrored or cropped more. Two different pictures with plain, smooth backgrounds can match by mistake, so look at both before deciding.</p>
-  <p><strong>Stories:</strong> it caught about 94% of copies with a fifth of the words changed. Similar wording is often innocent because rescuers share templates, so it never holds a page by itself.</p>
+  <p><strong>Stories:</strong> it caught about 94% of copies with a fifth of the words changed. Similar wording is often innocent because rescuers share templates, so it never holds a pet by itself.</p>
   <p>Both tests used past PetFinder.my listings, shared for a Kaggle competition.</p>
+  <p><strong>Also pointed out:</strong> photos in which the AI sees no cat or dog, and stories with a long number, a mail address or a link. Donors should never pay anyone directly.</p>
 </footer>
 <script type="module" src="review.js"></script>
 </body>

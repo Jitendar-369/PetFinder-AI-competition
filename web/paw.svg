@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="#fff">
+  <ellipse cx="13.5" cy="29" rx="6" ry="8" transform="rotate(-22 13.5 29)"/>
+  <ellipse cx="25" cy="17" rx="6.5" ry="9" transform="rotate(-7 25 17)"/>
+  <ellipse cx="39" cy="17" rx="6.5" ry="9" transform="rotate(7 39 17)"/>
+  <ellipse cx="50.5" cy="29" rx="6" ry="8" transform="rotate(22 50.5 29)"/>
+  <path d="M32 29c-8 0-16 9-16 17 0 6 5 8 9 7 3-1 5-1.5 7-1.5s4 .5 7 1.5c4 1 9-1 9-7 0-8-8-17-16-17Z"/>
+</svg>

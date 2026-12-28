@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import test from "node:test";
 import { MODEL_BYTES } from "../web/photo.js";
-import { findTwins, guessType, showsPet } from "../web/twin-core.js";
+import { findTwins, findWaiting, guessType, lookShowsPet, packLook, showsPet } from "../web/twin-core.js";
 
 const at = (name) => new URL(`../web/${name}`, import.meta.url);
 const read = (name) => JSON.parse(readFileSync(at(name)));
@@ -24,6 +24,20 @@ test("the most alike animal of the same species comes first", () => {
   }
 });
 
+test("the pet to feed looks most like the photo, or else has the twin's colours", () => {
+  const match = { bases: [0, 0], scales: [0.01, 0.01], step: [pack(100, 0), pack(0, 100)] };
+  const pet = (name, Color1, look) => ({ page: { name, look, animal: { Color1, Color2: 0 } } });
+  const drawn = [pet("black", 1), pet("white", 7), pet("white too", 7)];
+  const find = (pets, coat = [7, 0]) => {
+    const { pet: { page }, by } = findWaiting([3, 4], pets, match, 0.3, coat);
+    return [page.name, by];
+  };
+  assert.deepEqual(find([...drawn, pet("far", 7, packLook([-3, 4])), pet("near", 1, packLook([4, 5]))]), ["near", "photo"]);
+  assert.deepEqual(find([...drawn, pet("other", 1, packLook([4, -4]))]), ["white", "colour"]); // the first of the two whites
+  assert.deepEqual(find(drawn, [3, 0]), ["black", ""]); // nothing fits, so the first in line
+  assert.equal(findWaiting([3, 4], [], match, 0.3, [7, 0]), null);
+});
+
 test("cat or dog", () => {
   const type = { base: 0.5, weights: [1, -1] };
   assert.equal(guessType([2, 1], type), 2);
@@ -33,6 +47,7 @@ test("cat or dog", () => {
 test("a photo unlike every breed shows no pet", () => {
   const check = { kinds: [[1, 0, 0], [0, 10, 0]], lowest: 0.2 };
   for (const pet of [[5, 0, 0], [0, 0.1, 0.1], [1, 1, 3]]) assert.ok(showsPet(pet, check), pet.join());
+  assert.ok(lookShowsPet(packLook([5, 0, 0]), check) && !lookShowsPet(packLook([0, 0, 3]), check));
   for (const other of [[0, 0, 3], [-1, -1, 0], [0.1, 0.1, 1]]) assert.ok(!showsPet(other, check), other.join());
 });
 

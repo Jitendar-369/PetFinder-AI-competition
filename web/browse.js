@@ -1,88 +1,62 @@
 import { filterAnimals, pickOne, rankAnimals } from "./browse-core.js";
+import { $, link, load, make } from "./dom.js";
 import { drawing } from "./drawing.js";
-import { ageText, breakdown, callName, daysText, waitWords } from "./sponsor-core.js";
+import { untilText } from "./food-core.js";
+import { callName, factsText, plural, waitWords } from "./pet-core.js";
+import { myPets, readShared } from "./store.js";
 
-const $ = (id) => document.getElementById(id);
-const SUGGESTED = 20;
-
-let prices;
 let ranked = [];
 
-const load = async (path) => {
-  const response = await fetch(path);
-  if (!response.ok) throw new Error(`${path}: ${response.status}`);
-  return response.json();
-};
+const pageOf = ({ id }) => `feed.html#pet=${id}`;
 
-const make = (tag, props = {}, ...children) => {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-};
-
-// Hands the picture to the sponsor page, the same way check.html does.
-function keepPicture({ hash, picture }) {
-  try {
-    sessionStorage.setItem("sponsor-photo", JSON.stringify({ hash, photo: picture }));
-  } catch (error) {
-    console.warn("The sponsor page will open without the picture.", error);
-  }
-}
-
-function card(entry) {
-  const { page, hash, risk, picture } = entry;
-  const { animal, breed, state } = page;
+function card({ page, risk, left, picture }) {
   const name = callName(page);
-  const species = animal.Type === 1 ? "dog" : "cat";
-  const kind = animal.Quantity > 1 ? `${animal.Quantity} ${species}s, ` : "";
-  const wait = waitWords(page, risk);
-  const gift = breakdown(SUGGESTED, "fpx", animal, prices);
-  const sponsor = make("a", { className: "main button", href: `sponsor.html${hash}`, textContent: `Sponsor ${name}` });
-  sponsor.addEventListener("click", () => keepPicture(entry));
+  const { so, next, chance } = waitWords(page, risk);
   return make("li", {},
-    make("img", { src: picture, alt: `Drawing of ${name}`, width: 640, height: 480 }),
+    picture,
     make("div", { className: "about-animal" },
       make("h2", { textContent: name }),
-      make("p", { className: "note", textContent: `${kind}${breed}, ${ageText(animal.Age)}, ${state}` }),
+      make("p", { className: "note", textContent: factsText(page) }),
       make("p", { className: "tale", textContent: page.story }),
-      make("div", { className: "wait" },
-        make("p", {}, make("strong", { textContent: wait.title })),
-        make("p", { textContent: wait.detail })),
-      make("p", { className: "covers", textContent: `RM${SUGGESTED} covers ${daysText(gift.days)} of care, at a shelter's sponsorship rate` }),
-      sponsor));
+      make("p", { className: "wait" }, make("strong", { textContent: so }), next && make("span", { textContent: `${next} (${chance})` })),
+      make("p", { className: left ? "fed" : "unfed", textContent: left ? `Has food until ${untilText(left)}` : "No food paid for yet" }),
+      make("a", { className: "main button", href: pageOf(page), textContent: `Feed ${name}` })));
 }
 
 const shown = () => filterAnimals(ranked, { type: Number($("filters").elements.type.value), state: $("state").value });
 
 function render() {
-  const list = shown();
-  $("count").textContent = list.length
-    ? `${list.length} ${list.length === 1 ? "listing" : "listings"}, longest expected wait first`
-    : "No animals match. Try another state, or show all animals.";
-  $("pick").disabled = !list.length;
-  $("animals").replaceChildren(...list.map(card));
+  const pets = shown();
+  const unfed = pets.filter(({ left }) => !left).length;
+  $("count").textContent = pets.length
+    ? `${plural(pets.length, "pet")}, ${unfed || "none"} without food`
+    : "No pets match. Try another state, or show all of them.";
+  $("pick").disabled = !pets.length;
+  $("animals").replaceChildren(...pets.map(card));
 }
 
 $("filters").addEventListener("input", render);
 $("filters").addEventListener("submit", (event) => event.preventDefault());
-
-$("pick").addEventListener("click", () => {
-  const entry = pickOne(shown());
-  if (!entry) return;
-  keepPicture(entry);
-  location.href = `sponsor.html${entry.hash}`;
-});
+$("pick").addEventListener("click", () => { location.href = pageOf(pickOne(shown()).page); });
 
 try {
-  const [model, site, priceData, { animals }] =
-    await Promise.all(["model.json", "site-data.json", "prices.json", "animals.json"].map(load));
-  prices = priceData;
-  ranked = rankAnimals(animals, model, site);
-  ranked.forEach((entry, i) => { entry.picture = drawing(entry.page.animal, i).toDataURL("image/jpeg", 0.85); });
+  const [model, site, { pets, food }] = await Promise.all([...["model.json", "site-data.json"].map(load), readShared()]);
+  ranked = rankAnimals(pets, model, site, food);
+  ranked.forEach((entry, i) => {
+    const { photo, animal } = entry.page;
+    const name = callName(entry.page);
+    entry.picture = photo ? make("img", { src: photo, alt: `Photo of ${name}` }) : drawing(animal, i);
+    if (photo) return;
+    entry.picture.setAttribute("role", "img");
+    entry.picture.setAttribute("aria-label", `Drawing of ${name}`);
+  });
   const states = [...new Set(ranked.map(({ page }) => page.state))].sort();
   $("state").append(...states.map((name) => new Option(name, name)));
+  const mine = myPets();
+  mine.forEach((pet, i) => $("mine").append(i ? ", " : "", link(pet.name || "a pet without a name", pageOf(pet))));
+  $("mine").hidden = !mine.length;
   render();
 } catch (error) {
   console.error(error);
-  $("count").textContent = "The animals couldn't load. Check your connection and reload the page.";
+  $("count").textContent = "The pets couldn't load. Check your connection and reload the page.";
 }

@@ -35,7 +35,7 @@ def ridge_path(x_train, y_train, x_valid):
 
 
 def tidy(score):
-    """Three decimals, because that is what a sponsor link carries."""
+    """Three decimals, as in web/photo.js."""
     return np.round(np.clip(score, 0, 1), 3)
 
 

@@ -1,4 +1,4 @@
-"""Write web/site-data.json: form labels, risk bands and the past rates behind the checklist.
+"""Write web/site-data.json: form labels, risk bands, the past rates behind the checklist, and what the order needs.
 
 Only labels and aggregates are written, never individual listings.
 """
@@ -11,6 +11,7 @@ import pandas as pd
 from sklearn.model_selection import StratifiedGroupKFold
 
 from train_baseline import find_train_csv, make_features, predict_lightgbm
+from validate_order import quick_left, typical_listing
 
 AGE_EDGES = [-1, 3, 12, np.inf]
 AGE_KEYS = ["0-3", "4-12", "13+"]
@@ -58,6 +59,11 @@ def main():
             "description": rates(x, y, "DescriptionLength", [-1, 50, 150, 400, np.inf],
                                  ["0-50", "51-150", "151-400", "401+"]),
             "name": rates(x, y, "HasName", [-1, 0, 1], ["no", "yes"]),
+        },
+        # For the order donors see, tested in validate_order.py.
+        "order": {
+            "typical": typical_listing(x),
+            "left": [[days, round(share, 4)] for days, share in quick_left(df["AdoptionSpeed"].to_numpy())],
         },
     }
     path = Path("web") / "site-data.json"

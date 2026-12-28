@@ -2,22 +2,26 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' https://firestore.googleapis.com; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noimageindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Find your pet's twin: Tails Win</title>
-<meta name="description" content="Add a photo of your cat or dog, meet the animal that looks most like it, and sponsor its care.">
+<title>Feed your pet's twin: Tails Win</title>
+<meta name="description" content="Add a photo of your cat or dog, then meet and feed its twin.">
+<meta property="og:title" content="Feed your pet's twin: Tails Win">
+<meta property="og:description" content="Add a photo of your cat or dog, then meet and feed its twin.">
+<meta property="og:image" content="https://jitendar-369.github.io/PetFinder-AI-competition/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="coin.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<p class="demo-bar"><strong>Demo:</strong> these are past listings, not up for adoption now. Payments are simulated.</p>
+<p class="demo-bar"><strong>Demo:</strong> payments are pretend. Nobody is charged.</p>
 
 <header class="top">
   <p class="brand"><a href="index.html"><img src="coin.svg" alt="" width="40" height="40"> Tails Win</a></p>
-  <h1>Find your pet's twin</h1>
-  <p class="lead">Add a photo of your cat or dog. You'll meet the animal that looks most like it, and you can sponsor its care.</p>
+  <h1>Feed your pet's twin</h1>
+  <p class="lead">Add a photo of your cat or dog. Then meet its twin, and feed a pet like it that waits for a home now.</p>
 </header>
 
 <main class="twin">
@@ -62,12 +66,18 @@
         <figure><img id="pair-twin" class="face" alt=""><figcaption id="twin-name"></figcaption></figure>
       </div>
       <p id="closest"></p>
-      <p class="covers" id="covers"></p>
-      <p id="gift"><a class="main button" id="sponsor"></a></p>
+      <section class="waiting" id="waiting">
+        <div id="waiting-picture"></div>
+        <div>
+          <h3 id="waiting-title"></h3>
+          <p id="waiting-text"></p>
+          <a class="main button" id="feed"></a>
+        </div>
+      </section>
       <h3 id="next"></h3>
       <ul class="alike" id="alike"></ul>
     </div>
-    <p class="note">Photos: PetFinder.my</p>
+    <p class="note">Photos of past listings: PetFinder.my</p>
   </section>
 </main>
 
@@ -76,9 +86,9 @@
   <p>A photo model describes your photo with 384 numbers. The page compares them with each example animal of the same species and shows the closest. This was tested on 4,144 past listings from rescuers the matching had never seen, with two photos of each animal. It matched the second photo to the right animal out of 50 in 80% of tests. Guessing would manage 2%, and comparing colours alone 39%.</p>
   <p>Finding a look-alike is harder than recognising the same animal. The closest match from another rescuer had the same listed main colour about half the time, against 31% by chance. When no animal here is close enough, the page says so. That happened with 4% of 5,302 other past listings.</p>
   <h2>About these animals</h2>
-  <p>The photos and details come from past PetFinder.my listings, shared for a Kaggle competition. They are here only to show how this page works. None of these animals was adopted in its first 100 days online. They aren't up for adoption now, and a gift here wouldn't reach them.</p>
-  <p>In a live version, the page would search animals that need sponsors today.</p>
-  <p><a href="browse.html">Browse animals to sponsor</a></p>
+  <p>The 50 cats and 50 dogs with photos come from past PetFinder.my listings, shared for a Kaggle competition. None of them was adopted in its first 100 days online. They aren't up for adoption now, so you can't feed them.</p>
+  <p>The pet you can feed is on the list today. If rescuers have sent photos, those are compared in the same way. The made-up pets have no photo, so they are matched by the colours of the twin.</p>
+  <p><a href="browse.html">See every pet you can feed</a></p>
 </footer>
 <script type="module" src="twin.js"></script>
 </body>

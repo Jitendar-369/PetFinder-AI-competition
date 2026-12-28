@@ -31,7 +31,7 @@ jobs:
         shell: bash # so that a wrong or missing key stops here, and the live site stays as it was
         env:
           TWINS_KEY: ${{ secrets.TWINS_KEY }}
-      - run: node --test tests/pages.test.mjs tests/sponsor.test.mjs tests/browse.test.mjs tests/feed.test.mjs tests/twin.test.mjs
+      - run: node --test tests/*.test.mjs
       - uses: actions/configure-pages@v5
       - id: upload
         uses: actions/upload-pages-artifact@v3

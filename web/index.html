@@ -2,46 +2,50 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tails Win: help the pets that wait longest</title>
-<meta name="description" content="Sponsor a cat or dog, feed a whole shelter, or find your pet's twin. Rescuers can check a listing and raise money for care.">
+<title>Tails Win: feed the pets that wait longest</title>
+<meta name="description" content="Feed a rescue cat or dog, feed a whole shelter, or find and feed your own pet's twin.">
+<meta property="og:title" content="Tails Win: feed the pets that wait longest">
+<meta property="og:description" content="Feed a rescue cat or dog, feed a whole shelter, or find and feed your own pet's twin.">
+<meta property="og:image" content="https://jitendar-369.github.io/PetFinder-AI-competition/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="coin.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<p class="demo-bar"><strong>Demo:</strong> payments are simulated and nobody is charged.</p>
+<p class="demo-bar"><strong>Demo:</strong> payments are pretend. Nobody is charged.</p>
 
 <header class="top front">
   <img class="coin" src="coin.svg" alt="" width="64" height="64">
   <p class="brand">Tails Win</p>
   <p class="motto">Heads, you give. Tails win.</p>
-  <h1>Help the pets that wait longest</h1>
-  <p class="lead">Some rescue dogs and cats wait months for a home, and their food and vet bills don't stop.</p>
+  <h1>Feed the pets that wait longest</h1>
+  <p class="lead">Some rescue dogs and cats wait months for a home, and they need food every day.</p>
 </header>
 
 <main class="home">
-  <h2>How do you want to help?</h2>
+  <h2>Who do you want to feed?</h2>
   <ul class="ways">
-    <li><a href="browse.html"><canvas id="one" width="640" height="320"></canvas><strong>Sponsor one animal</strong><span>Choose a cat or dog, and see how many days of care your gift pays for.</span></a></li>
-    <li><a href="feed.html"><canvas id="many" width="640" height="320"></canvas><strong>Feed a whole shelter</strong><span>RM20 feeds <span id="fed">13</span> cats and dogs for a day.</span></a></li>
-    <li><a href="twin.html"><canvas id="twins" width="640" height="320"></canvas><strong>Find your pet's twin</strong><span>Add a photo of your pet, and meet the one that looks most like it.</span></a></li>
+    <li><a href="browse.html"><canvas id="one" aria-hidden="true"></canvas><strong>Feed one pet</strong><span>Choose a cat or dog. RM20 (about US$5) feeds it for <span id="days">13</span> days.</span></a></li>
+    <li><a href="feed.html"><canvas id="many" aria-hidden="true"></canvas><strong>Feed them all</strong><span>RM20 feeds <span id="fed">13</span> cats and dogs for a day.</span></a></li>
+    <li><a href="twin.html"><canvas id="twins" aria-hidden="true"></canvas><strong>Feed your pet's twin</strong><span>Add a photo of your pet, then meet and feed its twin.</span></a></li>
   </ul>
   <section class="rescue">
     <div>
       <h2>Do you rescue animals?</h2>
-      <p>See if your cat or dog is likely to wait long, and what to improve in the listing. Then make a page that raises money for its care.</p>
+      <p>Add your cat or dog, and donors can pay for its food. You also see how long it may wait for a home, and what to improve in the listing.</p>
     </div>
-    <a class="second button" href="check.html">Check a listing</a>
+    <a class="second button" href="check.html">Add a pet</a>
   </section>
 </main>
 
 <footer>
   <h2>How the AI helps</h2>
-  <p>It learned from 14,993 past PetFinder.my listings which animals are likely to wait longest, and puts them first on the sponsor and feeding pages. In tests on rescuers it had never seen, 66% of the animals it ranked in the top tenth really did wait over 100 days, against 28% of all animals. It is often wrong about a single animal.</p>
+  <p>It learned from 14,993 past PetFinder.my listings which animals are likely to wait longest, and puts them first in line for food. In tests on rescuers it had never seen, 63% of the animals it put in the top tenth really did wait over 100 days, against 28% of all animals. It is often wrong about a single animal.</p>
   <p>This is an independent hackathon project, not a PetFinder.my service.</p>
-  <p><a href="review.html">For shelter staff: check pages before paying out</a></p>
+  <p><a href="review.html">For shelter staff: check new pets</a></p>
 </footer>
 <script type="module" src="home.js"></script>
 </body>

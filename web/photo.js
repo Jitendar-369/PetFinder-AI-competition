@@ -99,5 +99,3 @@ export async function describe(pixels, onProgress = () => {}) {
   const { features } = await session.run({ pixels: new ort.Tensor("float32", pixels, [1, SIZE, SIZE, 3]) });
   return features.data;
 }
-
-export const photoScore = async (file, head) => scoreFrom(await describe(await readPixels(file)), head);

@@ -2,94 +2,149 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://firestore.googleapis.com; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Feed them all: Tails Win</title>
-<meta name="description" content="Can't choose just one animal? See how many cats and dogs in a shelter your gift feeds for a day.">
+<title>Feed a rescue pet: Tails Win</title>
+<meta name="description" content="Drag the paw and see how many tails your gift keeps wagging.">
+<meta property="og:title" content="Feed a rescue pet: Tails Win">
+<meta property="og:description" content="Drag the paw and see how many tails your gift keeps wagging.">
+<meta property="og:image" content="https://jitendar-369.github.io/PetFinder-AI-competition/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="coin.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<p class="demo-bar"><strong>Demo:</strong> this shelter is made up, payments are simulated, and nobody is charged.</p>
+<p class="demo-bar"><strong>Demo:</strong> payments are pretend. Nobody is charged.</p>
 
-<header class="top">
+<header class="top low">
   <p class="brand"><a href="index.html"><img src="coin.svg" alt="" width="40" height="40"> Tails Win</a></p>
-  <h1>Feed them all</h1>
-  <p class="lead">Can't choose just one? Feed many at once.</p>
+  <h1 id="title">Feed them all</h1>
+  <p class="lead" id="lead" hidden></p>
+  <div class="today" id="today" hidden>
+    <p><strong id="fed-today"></strong> <span id="still"></span></p>
+    <progress id="bar" aria-labelledby="fed-today"></progress>
+  </div>
 </header>
 
-<main class="feed">
-  <form id="give">
-    <h2>Who do you want to feed?</h2>
-    <fieldset class="choice">
-      <legend class="sr">Animals</legend>
-      <label><input type="radio" name="type" value="0" checked> Cats and dogs</label>
-      <label><input type="radio" name="type" value="2"> Only cats</label>
-      <label><input type="radio" name="type" value="1"> Only dogs</label>
-    </fieldset>
-    <p class="feeds" id="feeds" aria-live="polite">Loading…</p>
-    <fieldset class="amounts">
-      <legend class="sr">Amount</legend>
-      <label><input type="radio" name="amount" value="10"> RM10 <small></small></label>
-      <label><input type="radio" name="amount" value="20" checked> RM20 <small></small></label>
-      <label><input type="radio" name="amount" value="50"> RM50 <small></small></label>
-      <label><input type="radio" name="amount" value="100"> RM100 <small></small></label>
-    </fieldset>
-    <button type="submit" class="main" id="go" disabled>Feed them</button>
-    <p class="note">The shelter gets the money and buys the food.</p>
-    <p class="note">The AI puts pets that are likely to wait longest for a home first. They need the most meals.</p>
-  </form>
-
-  <form id="payment" tabindex="-1" aria-labelledby="payment-title" hidden>
-    <h2 id="payment-title">Pay for their food</h2>
-    <p class="covers" id="covers" aria-live="polite"></p>
-    <fieldset class="choice">
-      <legend>Pay with</legend>
-      <label><input type="radio" name="method" value="fpx" checked> Online banking (FPX)</label>
-      <label><input type="radio" name="method" value="card"> Malaysian card</label>
-    </fieldset>
-    <dl class="bill">
-      <div><dt>You give</dt><dd id="bill-gift"></dd></div>
-      <div><dt>Payment fee</dt><dd id="bill-fee"></dd></div>
-      <div class="total"><dt>Goes to food</dt><dd id="bill-net"></dd></div>
-    </dl>
-    <button type="submit" class="main" id="pay"></button>
-    <button type="button" class="second" id="back">Change amount</button>
-  </form>
-
-  <section class="result shelter" id="shelter">
-    <h2>A whole shelter: <span id="count">100 pets</span></h2>
-    <p class="note" id="sent" hidden></p>
-    <div class="wall" id="wall" role="img" aria-label="The shelter's pets"></div>
-    <p class="note" id="left"></p>
-  </section>
-
-  <section class="result thanks" id="thanks" tabindex="-1" hidden>
-    <h2 id="fed"></h2>
-    <p id="who"></p>
-    <p class="note" id="money"></p>
-    <div class="card"><strong id="card-title"></strong><span id="card-text"></span></div>
-    <p id="next"></p>
-    <div class="buttons">
-      <button type="button" class="second" id="copy">Copy link</button>
-      <button type="button" class="second" id="save">Download card</button>
-    </div>
-    <p class="note" id="status" role="status"></p>
-    <button type="button" class="main" id="more">Feed more</button>
-    <p class="after"><a href="browse.html">Or choose one animal to sponsor</a></p>
+<main id="missing" hidden>
+  <section class="result">
+    <p id="missing-text"></p>
+    <p><a href="browse.html">Choose a pet to feed</a> or <a href="feed.html">feed them all</a></p>
   </section>
 </main>
 
-<footer>
+<main id="page" class="feed" hidden>
+  <div class="about" id="about" hidden>
+    <section class="result" id="mine" hidden>
+      <h2 id="mine-title"></h2>
+      <p id="mine-text"></p>
+      <div class="buttons">
+        <button type="button" class="main" id="mine-share">Share this page</button>
+        <button type="button" class="second" id="home"></button>
+      </div>
+      <p class="note" id="mine-status" role="status"></p>
+      <h3>How the money reaches you</h3>
+      <p class="note">Nothing is paid out in this demo. In a live version, your ID and your shelter's bank account are checked first. Then the food money comes to that account every week, and you send a photo of the receipt.</p>
+    </section>
+    <section class="result">
+      <img id="photo" alt="" hidden>
+      <p id="story" class="story"></p>
+      <p id="wait"></p>
+      <p id="food-now" class="covers"></p>
+      <p class="note" id="source"></p>
+    </section>
+  </div>
+
+  <section class="gift" id="gift">
+    <div class="scene">
+      <canvas id="stage" role="img" aria-label="Cats and dogs in a garden"></canvas>
+      <img class="medal" id="medal" src="medal.svg" alt="" width="200" height="280" hidden>
+    </div>
+
+    <form id="give" novalidate>
+      <p class="feeds"><strong id="feeds"></strong> <span id="detail"></span></p>
+      <div class="drag" id="drag-row">
+        <output id="bubble" for="drag" aria-hidden="true"></output>
+        <input type="range" id="drag" min="0" max="100" step="any" aria-label="Your gift">
+        <p class="note">Drag the paw. More food brings more happy tails.</p>
+      </div>
+      <div class="quick" id="quick"></div>
+      <div class="last">
+        <button type="submit" class="main big" id="go"></button>
+        <label class="typed">Or type an amount in RM <input id="typed" type="number" min="5" step="1" inputmode="numeric" aria-describedby="give-error"></label>
+        <fieldset class="choice" id="type" hidden>
+          <legend class="sr">Who do you want to feed?</legend>
+          <label><input type="radio" name="type" value="0" checked> All</label>
+          <label><input type="radio" name="type" value="2"> Cats</label>
+          <label><input type="radio" name="type" value="1"> Dogs</label>
+        </fieldset>
+      </div>
+      <p class="error" id="give-error" role="alert" hidden></p>
+    </form>
+
+    <form id="payment" tabindex="-1" aria-labelledby="payment-title" hidden>
+      <h2 id="payment-title"></h2>
+      <fieldset class="choice">
+        <legend>Pay with</legend>
+        <label><input type="radio" name="method" value="fpx" checked> Online banking (FPX)</label>
+        <label><input type="radio" name="method" value="card"> Malaysian card</label>
+      </fieldset>
+      <dl class="bill">
+        <div><dt>You give</dt><dd id="bill-gift"></dd></div>
+        <div><dt>Payment fee</dt><dd id="bill-fee"></dd></div>
+        <div class="total"><dt>Goes to food</dt><dd id="bill-net"></dd></div>
+      </dl>
+      <div class="buttons">
+        <button type="submit" class="main big" id="pay"></button>
+        <button type="button" class="second" id="back">Change amount</button>
+      </div>
+      <p class="note">This is a demo, so the payment is pretend. Nobody asks for your card or your bank.</p>
+    </form>
+
+    <section class="thanks" id="thanks" tabindex="-1" aria-labelledby="thanks-title" hidden>
+      <div class="words">
+        <h2 id="thanks-title"></h2>
+        <p id="thanks-text"></p>
+        <p id="medal-text"></p>
+        <div class="buttons">
+          <button type="button" class="main" id="more">Feed more</button>
+          <a class="second button" id="other" href="browse.html">Choose a pet to feed</a>
+        </div>
+        <p class="note" id="money"></p>
+      </div>
+      <div class="keepsake">
+        <canvas id="keepsake" width="1080" height="1080" role="img"></canvas>
+        <label>Your name <span class="hint">Only for this photo. It isn't sent anywhere.</span>
+          <input id="donor" maxlength="30" autocomplete="given-name"></label>
+        <div class="buttons">
+          <button type="button" class="second" id="save"></button>
+          <button type="button" class="second" id="copy">Copy link</button>
+        </div>
+        <p class="note" id="status" role="status"></p>
+      </div>
+    </section>
+
+    <p class="full" id="full" hidden></p>
+  </section>
+
+  <section class="result" id="line" hidden>
+    <h2>Who eats first?</h2>
+    <p id="next"></p>
+    <p class="note">The AI puts pets first that will probably wait longest for a home. Someone has to buy their food for longest. Dogs and cats take turns, and everyone sees the same count. It starts again each day.</p>
+    <p><a href="browse.html">Or choose one pet to feed</a></p>
+  </section>
+</main>
+
+<footer id="notes" hidden>
   <h2>Where the numbers come from</h2>
   <p id="food-note"></p>
-  <p>This is food only. On a sponsor page, a gift pays for all of one animal's care, so it covers fewer days.</p>
+  <p>A gift here pays for food only. Vet care, staff and rent come on top.</p>
   <h2>How the order works</h2>
-  <p>The same model that rescuers use guesses which animals will wait longest for a home. Someone has to buy their food for longest, so their food is paid for first, with dogs and cats taking turns. In tests on past PetFinder.my listings, 66% of the animals it ranked in the top tenth really did wait over 100 days, against 28% of all animals. It is often wrong about a single animal.</p>
+  <p>A model looks at an animal's age, breed, health and state, and at how long it has waited. In tests on past PetFinder.my listings, 63% of the animals it put in the top tenth really did wait over 100 days, against 28% of all animals. It is often wrong about a single animal.</p>
   <p>A shelter feeds every animal either way. The order only decides whose food is paid for first.</p>
-  <h2>What isn't built</h2>
-  <p>This page has no server, so it only counts gifts made here and in the link you opened. In a live version, everyone would share one count, made from real payments, and the shelter would show its food receipts.</p>
+  <h2>What is pretend</h2>
+  <p id="pretend">The payment is. So are the pets that Tails Win made up, and the shelter they live in. They start without food again every day, so everyone can try it.</p>
 </footer>
 <script type="module" src="feed.js"></script>
 </body>

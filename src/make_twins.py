@@ -144,7 +144,7 @@ def main():
     shown = [pet_of(photo) for photo in (*CATS, *DOGS)]
     used = [*shown, *(pet_of(photo) for photo, _ in SAMPLES.values())]
     assert listing.loc[used, "unseen"].all() and listing.loc[used, "RescuerID"].is_unique
-    assert (listing.loc[shown, "AdoptionSpeed"] == 4).all()  # as twin.html and sponsor.html say
+    assert (listing.loc[shown, "AdoptionSpeed"] == 4).all()  # as twin.html says
     assert (listing.loc[used, "Quantity"] == 1).all()
 
     folder = SITE / "twins"

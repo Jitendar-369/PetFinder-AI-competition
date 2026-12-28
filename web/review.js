@@ -1,175 +1,186 @@
-import { findReuse, photoBits, textGrams } from "./abuse.js";
+// review.html: staff look at each new pet before donors see it. Visitors can try the check with made-up pets.
+import { findReuse, hasContact, photoBits, textGrams } from "./abuse.js";
+import { $, load, make } from "./dom.js";
 import { drawing } from "./drawing.js";
-import { ageText, callName, decodeLink, encodeLink } from "./sponsor-core.js";
+import { dateText, today } from "./food-core.js";
+import { callName, factsText, packListing, plural, readPet, upperFirst } from "./pet-core.js";
+import { readAllPets, removePet, showPet, signIn } from "./store.js";
+import { lookShowsPet } from "./twin-core.js";
 
-const $ = (id) => document.getElementById(id);
 const LONG_SIDE = 1024;
 
-let features;
+let model;
 let site;
-let entries = [];
+let matching; // tells a photo of a cat or dog from others
+let pass = null; // from the sign-in, or null for the made-up pets
+let entries = []; // { page, shown, alarms, hasPhoto, bits, grams }
 
-const load = async (path) => {
-  const response = await fetch(path);
-  if (!response.ok) throw new Error(`${path}: ${response.status}`);
-  return response.json();
-};
-
-const make = (tag, props = {}, ...children) => {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-};
-
-async function readPhoto(blob) {
-  const bitmap = await createImageBitmap(blob);
-  const scale = Math.min(1, LONG_SIDE / Math.max(bitmap.width, bitmap.height));
+async function readBits(src) {
+  const image = make("img", { src });
+  await new Promise((resolve, reject) => Object.assign(image, { onload: resolve, onerror: reject }));
+  const scale = Math.min(1, LONG_SIDE / Math.max(image.width, image.height));
   const canvas = make("canvas", {
-    width: Math.max(1, Math.round(bitmap.width * scale)),
-    height: Math.max(1, Math.round(bitmap.height * scale)),
+    width: Math.max(1, Math.round(image.width * scale)), height: Math.max(1, Math.round(image.height * scale)),
   });
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
   const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  return { bits: photoBits(data, width, height), url: URL.createObjectURL(blob) };
+  return photoBits(data, width, height);
 }
 
-// Returns an error message, or null when the page was added.
-async function addPage(text, blob) {
-  const at = text.indexOf("#");
-  const hash = at < 0 ? "" : text.slice(at).trim();
-  const page = decodeLink(hash, features, site);
-  if (!page) return "That isn't a complete sponsor link. Copy it again from the sponsor page.";
-  if (entries.some((e) => e.hash === hash)) return "That page is already in the list.";
-  let photo = null;
-  if (blob) {
-    try {
-      photo = await readPhoto(blob);
-    } catch {
-      return "That photo couldn't be opened. Try a JPG or PNG.";
-    }
-  }
-  entries.push({
-    hash, page, hasPhoto: Boolean(photo), bits: photo?.bits ?? null, url: photo?.url, grams: textGrams(page.story),
-  });
-  return null;
+// A pet that can't be read is still listed, so that staff can remove it.
+async function toEntry({ id, photo, look, shown, home, sent, story = "", ...details }) {
+  const page = readPet({ story, ...details }, model.features, site);
+  const bits = photo ? await readBits(photo).catch(() => null) : null;
+  const alarms = [
+    hasContact(story) && "The story has a long number, a mail address or a link. Donors should pay only through the site.",
+    look && matching && !lookShowsPet(look, matching) && "The AI sees no cat or dog in the photo.",
+  ].filter(Boolean);
+  return { id, page, photo, shown, home, sent, alarms, hasPhoto: Boolean(photo), bits, grams: textGrams(story) };
 }
 
-const label = (index) => `${index + 1}, ${callName(entries[index].page)}`;
+// A pet that found a home before its check doesn't need one any more.
+const needsCheck = ({ shown, home }) => !shown && !home;
+
+const nameAt = (i) => (entries[i].page ? callName(entries[i].page) : "a damaged entry");
 
 function describe(finding) {
   switch (finding.kind) {
-    case "photo": return `Same photo as page ${label(finding.other)}.`;
-    case "text": return `Story is similar to page ${label(finding.other)} (${Math.round(finding.overlap * 100)}% overlap). Could be a shared template.`;
-    case "no-photo": return "No photo to compare. Ask the rescuer for one.";
-    default: return "The photo is too small or plain to compare. Ask for another.";
+    case "photo": return `Same photo as number ${finding.other + 1}, ${nameAt(finding.other)}.`;
+    case "text": return `Story is similar to number ${finding.other + 1}, ${nameAt(finding.other)} (${Math.round(finding.overlap * 100)}% overlap). Could be a shared template.`;
+    case "no-photo": return "No photo to compare.";
+    default: return "The photo is too small or plain to compare.";
   }
 }
 
+async function act(button, job) {
+  button.disabled = true;
+  try {
+    await job();
+  } catch (error) {
+    console.error(error);
+    fail([401, 403].includes(error.status) ? "Your sign-in has run out. Sign in again." : "The list couldn't be reached. Try again in a moment.");
+    $("door").hidden = false;
+  }
+  render();
+}
+
+function buttonsFor(entry) {
+  const name = entry.page ? callName(entry.page) : "this entry";
+  const show = make("button", { type: "button", className: "main", textContent: "Show to donors" });
+  show.addEventListener("click", () => act(show, async () => {
+    if (pass) await showPet(entry.id, pass);
+    entry.shown = true;
+  }));
+  const remove = make("button", { type: "button", className: "second", textContent: "Remove" });
+  let sure = false;
+  remove.addEventListener("click", () => {
+    if (!sure) {
+      sure = true;
+      remove.textContent = `Yes, delete ${name}`;
+      return;
+    }
+    act(remove, async () => {
+      if (pass) await removePet(entry.id, pass);
+      entries = entries.filter((each) => each !== entry);
+    });
+  });
+  return make("div", { className: "buttons" }, ...(needsCheck(entry) && entry.page ? [show] : []), remove);
+}
+
+const factsOf = ({ page, shown, home, sent }) => (page ? [
+  factsText(page), page.waited ? `Waiting for ${plural(page.waited, "day")}` : "New",
+  sent && `Sent on ${dateText(today(Date.parse(sent)))}`, home ? "Found a home" : shown ? "Donors see it" : "Hidden from donors",
+].filter(Boolean).map((part) => `${part}.`).join(" ") : "These details can't be read.");
+
 function render() {
   const results = findReuse(entries);
-  const held = results.filter((r) => r.some((f) => f.kind === "photo")).length;
-  const total = `${entries.length} ${entries.length === 1 ? "page" : "pages"}`;
-  $("summary").textContent = entries.length ? `${total}, ${held} to hold` : "No pages added yet";
-  $("clear").hidden = !entries.length;
+  const waiting = entries.filter(needsCheck).length;
+  const onList = entries.filter(({ shown, home }) => shown && !home).length;
+  $("summary").textContent = entries.length
+    ? `${waiting || "No"} ${waiting === 1 ? "pet" : "pets"} to check, ${onList} on the list`
+    : "No pets to check";
   $("pages").replaceChildren(...entries.map((entry, i) => {
-    const findings = results[i];
-    const [state, text] = findings.some((f) => f.kind === "photo")
-      ? ["hold", "Hold: photo used twice"]
-      : findings.length ? ["look", "Look closer"] : ["clear", "No reuse found"];
-    const { animal, breed, state: place } = entry.page;
-    const name = callName(entry.page);
-    const picture = entry.url
-      ? make("img", { src: entry.url, alt: `Photo for ${name}` })
-      : make("div", { className: "no-photo", textContent: "No photo" });
-    const list = make("ul", {}, ...(findings.length
-      ? findings.map((f) => make("li", { textContent: describe(f) }))
-      : [make("li", { textContent: "Next, confirm the rescuer and ask for a receipt." })]));
-    const remove = make("button", { type: "button", className: "quiet", textContent: "Remove" });
-    remove.setAttribute("aria-label", `Remove page ${label(i)}`);
-    remove.addEventListener("click", () => {
-      if (entry.url) URL.revokeObjectURL(entry.url);
-      entries = entries.filter((e) => e !== entry);
-      render();
-    });
-    return make("li", {}, picture, make("div", {},
-      make("p", { className: `verdict ${state}`, textContent: text }),
-      make("h3", { textContent: `${i + 1}. ${name[0].toUpperCase()}${name.slice(1)}` }),
-      make("p", { className: "note", textContent: `${breed}, ${ageText(animal.Age)}, ${place}` }),
-      list, remove));
+    const { page, photo, alarms } = entry;
+    const notes = [...results[i].map(describe), ...alarms];
+    const [state, text] = results[i].some(({ kind }) => kind === "photo") ? ["hold", "Hold: photo used twice"]
+      : notes.length ? ["look", "Look closer"] : ["clear", "No warnings"];
+    return make("li", {},
+      photo ? make("img", { src: photo, alt: `Photo of ${nameAt(i)}` }) : make("div", { className: "no-photo", textContent: "No photo" }),
+      make("div", {},
+        make("p", { className: `verdict ${state}`, textContent: text }),
+        make("h3", { textContent: `${i + 1}. ${upperFirst(nameAt(i))}` }),
+        make("p", { className: "note", textContent: factsOf(entry) }),
+        page?.story ? make("p", { className: "tale", textContent: page.story }) : "",
+        make("ul", {}, ...notes.map((note) => make("li", { textContent: note }))),
+        buttonsFor(entry)));
   }));
 }
 
 function fail(message) {
-  $("add-error").textContent = message ?? "";
-  $("add-error").hidden = !message;
+  $("enter-error").textContent = message ?? "";
+  $("enter-error").hidden = !message;
 }
 
-$("add").addEventListener("submit", async (event) => {
+$("enter").addEventListener("submit", async (event) => {
   event.preventDefault();
-  $("add-button").disabled = true;
-  const problem = await addPage($("link").value, $("file").files[0]);
-  $("add-button").disabled = false;
-  fail(problem);
-  if (!problem) {
-    $("add").reset();
-    render();
-  }
-  $("link").focus();
-});
-
-function clearAll() {
-  entries.forEach((e) => e.url && URL.revokeObjectURL(e.url));
-  entries = [];
-}
-
-$("clear").addEventListener("click", () => {
-  clearAll();
+  if (!model) return;
+  $("enter-button").disabled = true;
   fail(null);
-  render();
-  $("link").focus();
+  try {
+    pass = await signIn($("password").value);
+    matching ??= await load("twins/matching.json").catch(() => null);
+    const pets = await readAllPets(pass);
+    pets.sort((a, b) => needsCheck(b) - needsCheck(a) || a.sent.localeCompare(b.sent)); // new ones first, the oldest on top
+    entries = await Promise.all(pets.map(toEntry));
+    $("password").value = "";
+    $("door").hidden = true;
+    render();
+  } catch (error) {
+    console.error(error);
+    fail(error.status === 400 ? "That password isn't right." : "The list couldn't be reached. Try again in a moment.");
+  } finally {
+    $("enter-button").disabled = false;
+  }
 });
 
 // Made-up dogs, so no real animal or listing appears in the demo.
-const dog = (Color1, Color2, scene, options, quality = 0.9) => new Promise((resolve) =>
-  drawing({ Type: 1, Quantity: 1, Color1, Color2 }, scene, options).toBlob(resolve, "image/jpeg", quality));
-
 $("batch").addEventListener("click", async () => {
-  if (!site) return;
   $("batch").disabled = true;
-  clearAll();
+  pass = null;
   fail(null);
-  $("add").reset();
   const base = {
-    ...Object.fromEntries(features.map((f) => [f, 1])),
+    ...Object.fromEntries(model.features.map((f) => [f, 1])),
     Breed1: 307, Breed2: 0, State: site.states.find((s) => s.name === "Selangor").id, HasName: 1,
   };
   const sabah = site.states.find((s) => s.name === "Sabah").id;
-  const story = "Found beside the main road with a hurt leg. Gentle with children and slowly learning to walk on a lead. Needs food and one more vet visit.";
-  const pages = [
-    ["Kopi", { Age: 24 }, story, await dog(2, 7, 2)], // as on browse.html
-    ["Bintang", { Age: 18, State: sabah }, "Sweet brown boy who loves everyone he meets. Please help us pay for his food this month while he waits.",
-      await dog(2, 7, 2, { light: 1.25 }, 0.5)],
-    ["Milo", { Age: 9, State: sabah }, story.replace("main road", "market").replace("children", "other dogs"),
-      await dog(5, 3, 0, { flip: true, at: [250, 235, 1.1] })],
-    ["Suria", { Age: 36 }, "Retired guard dog, calm and house trained. Likes naps in the sun, boiled chicken and short evening walks.",
-      await dog(1, 2, 1, { at: [430, 270, 0.85] })],
+  const story = "Found beside the main road with a hurt leg. Gentle with children and slowly learning to walk on a lead. Needs food while he gets better.";
+  const pets = [
+    ["Kopi", { Age: 24, Color1: 2, Color2: 7 }, story, 23, 2],
+    ["Bintang", { Age: 18, State: sabah, Color1: 2, Color2: 7 }, "Sweet brown boy who loves everyone he meets. Please send the money for his food straight to my account, 123 456 7890.",
+      4, 2, { light: 1.25 }, 0.5],
+    ["Milo", { Age: 9, State: sabah, Color1: 5, Color2: 3 }, story.replace("main road", "market").replace("children", "other dogs"),
+      12, 0, { flip: true, at: [250, 235, 1.1] }],
+    ["Suria", { Age: 36, Color1: 1, Color2: 2 }, "Retired guard dog, calm and house trained. Likes naps in the sun, boiled chicken and short evening walks.",
+      41, 1, { at: [430, 270, 0.85] }],
   ];
-  for (const [name, details, text, photo] of pages) {
-    await addPage(encodeLink(features, { ...base, ...details }, name, text), photo);
-  }
+  entries = await Promise.all(pets.map(([name, details, text, waited, scene, options, quality = 0.9]) => {
+    const animal = { ...base, ...details };
+    return toEntry({
+      name, story: text, since: today() - waited, listing: packListing(model.features, animal), shown: false,
+      photo: drawing(animal, scene, options).toDataURL("image/jpeg", quality),
+    });
+  }));
   render();
   $("batch").disabled = false;
 });
 
 try {
-  const [model, data] = await Promise.all(["model.json", "site-data.json"].map(load));
-  features = model.features;
-  site = data;
-  $("add-button").textContent = "Add to review";
-  $("add-button").disabled = false;
+  [model, site] = await Promise.all(["model.json", "site-data.json"].map(load));
+  $("batch").textContent = "Load four made-up pets";
+  $("batch").disabled = false;
 } catch (error) {
   console.error(error);
-  $("add-button").textContent = "Unavailable";
-  fail("This page couldn't load. Check your connection and reload.");
+  $("batch").textContent = "Unavailable";
+  fail("This page couldn't load. Check your connection and reload it.");
 }

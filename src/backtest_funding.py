@@ -24,7 +24,7 @@ def predict_age_rule(x_train, y_train, x_valid):
 
 
 def hit_rate(y, p, share):
-    """Share of sponsored listings that waited over 100 days. Ties at the cut count as their average."""
+    """Share of the listings ranked first that waited over 100 days. Ties at the cut count as their average."""
     k = int(len(y) * share)
     cut = np.partition(p, len(p) - k)[len(p) - k]
     above, tied = p > cut, p == cut

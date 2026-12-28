@@ -1,0 +1,79 @@
+rules_version = '2';
+
+// What a visitor of the site may do with the shared list. Firebase checks these rules on its own computers, so changing
+// the site's code in a browser doesn't get around them. tests/store.test.mjs tries each one.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // The one account that may show or remove pets. Its password is set in the Firebase console.
+    function staff() {
+      return request.auth != null && request.auth.token.email == 'staff@example.com';
+    }
+
+    // Days are whole numbers since 1970, on Malaysia's calendar, which is 8 hours ahead.
+    function isToday(day) {
+      let now = request.time.toMillis() + 28800000;
+      return day is int && day * 86400000 <= now && now < (day + 1) * 86400000;
+    }
+
+    // Donors see a pet only after a person has checked it.
+    match /pets/{id} {
+      allow get: if resource == null || resource.data.shown == true || staff();
+      allow list: if resource.data.shown == true || staff();
+      allow create: if isNewPet(id, request.resource.data);
+      allow update: if (staff() && changes(['shown'])) || foundHome(request.resource.data);
+      allow delete: if staff();
+    }
+
+    function changes(names) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(names);
+    }
+
+    // Anyone may send a pet, but only hidden, and only with the parts below at a sensible size.
+    function isNewPet(id, pet) {
+      return id.matches('^[a-z2-7]{20}$')
+        && pet.keys().hasOnly(['listing', 'name', 'story', 'since', 'photo', 'look', 'home', 'shown', 'lock'])
+        && pet.size() == 9
+        && pet.shown == false
+        && pet.home == false
+        && pet.listing is string && pet.listing.matches('^[0-9]{1,5}(_[0-9]{1,5}){20}$')
+        && pet.name is string && pet.name.size() <= 80
+        && pet.story is string && pet.story.size() <= 400
+        && pet.since is int && pet.since >= 0 && pet.since * 86400000 <= request.time.toMillis() + 28800000
+        && pet.photo is bytes && pet.photo.size() <= 80000
+        && pet.look is bytes && pet.look.size() <= 384
+        && pet.lock is string && pet.lock.matches('^[0-9a-f]{64}$');
+    }
+
+    // Only the device that sent a pet has the key that fits its lock.
+    function foundHome(pet) {
+      return resource.data.home == false
+        && pet.home == true
+        && changes(['home', 'key'])
+        && pet.key is string && pet.key.size() == 32
+        && hashing.sha256(pet.key).toHexString().lower() == resource.data.lock;
+    }
+
+    // Food is { day, meals, gifts }: how many days of food a pet has from that day on. The made-up pets of the shelter
+    // share the counts "dogs" and "cats". Payments are simulated, so a gift can't be proved, only kept to a normal size.
+    match /food/{who} {
+      allow get: if true; // but not a list of everything
+      allow create, update: if isGift(who, request.resource.data);
+    }
+
+    function isGift(who, food) {
+      let shared = who in ['dogs', 'cats'];
+      let real = who.size() == 20;
+      let before = resource == null ? 0 : resource.data.meals - (food.day - resource.data.day);
+      let left = before > 0 ? before : 0;
+      return who.matches('^[a-z2-7]{2,20}$')
+        && food.keys().hasOnly(['day', 'meals', 'gifts'])
+        && isToday(food.day)
+        && food.meals is int && food.meals >= 1 && food.meals <= left + 100
+        && (shared || food.meals <= 100)
+        && (!real || food.meals >= left)
+        && food.gifts is int && food.gifts >= 1
+        && food.gifts <= (resource == null ? 0 : resource.data.gifts) + 1;
+    }
+  }
+}
