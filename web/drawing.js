@@ -1,4 +1,4 @@
-// Draws made-up cats and dogs, their food and their garden, so no real animal appears in the demo.
+// Draws made-up cats and dogs, their food and their garden, so no real animal appears in these pictures.
 
 // Coat colours by the ids in site-data.json: black, brown, golden, yellow, cream, gray, white. The second of each is a
 // little different, for the belly and paws of a pet with one colour.

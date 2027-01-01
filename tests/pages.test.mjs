@@ -14,11 +14,33 @@ function jpegSize(bytes) {
   return { height: bytes.readUInt16BE(position + 5), width: bytes.readUInt16BE(position + 7) };
 }
 
+// Comments, the place it was taken, the camera, or a small copy of the picture.
+function hasHiddenData(bytes) {
+  for (let position = 2; bytes[position + 1] !== 0xda; position += 2 + bytes.readUInt16BE(position + 2)) {
+    const part = bytes[position + 1];
+    if (part === 0xfe || (part > 0xe0 && part <= 0xef)) return true;
+  }
+  return false;
+}
+
 test("every link and file on a page exists", () => {
   for (const page of pages) {
     for (const [, target] of read(page).matchAll(/ (?:href|src)="([^":#]+)"/g)) {
       assert.ok(existsSync(new URL(target, web)), `${page} asks for ${target}`);
     }
+  }
+});
+
+test("each made-up pet has a small free photo, without hidden data", () => {
+  const sources = read("pets/sources.txt");
+  for (const { id, photo, look } of JSON.parse(read("animals.json")).animals) {
+    assert.equal(photo, `pets/${id}.jpg`);
+    assert.match(sources, new RegExp(`^${id}\\.jpg: .+, (CC0|public domain), https://`, "m"));
+    assert.equal(atob(look).length, 384); // for the twin page
+    const bytes = readFileSync(new URL(photo, web));
+    assert.deepEqual(jpegSize(bytes), { width: 640, height: 480 });
+    assert.ok(bytes.length <= 60000, id);
+    assert.ok(!hasHiddenData(bytes), id);
   }
 });
 

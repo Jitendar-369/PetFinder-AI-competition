@@ -1,162 +1,35 @@
 // check.html: a rescuer fills in a pet, sees how long it may wait and what to improve, and sends it to donors.
+// With #pet=<id>, the page corrects a pet that this device sent before.
 import { afterWaiting } from "./browse-core.js";
 import { buildChecklist } from "./checklist.js";
+import { myPet } from "./device.js";
 import { $, load, make } from "./dom.js";
 import { today } from "./food-core.js";
-import { predictRisk, textFeatures, toValues } from "./model.js";
-import { callName, encodeLink, packListing, plural, shorten } from "./pet-core.js";
+import { stateOf } from "./mine-core.js";
+import { predictRisk, toValues } from "./model.js";
+import { callName, encodeLink, packListing, plural, readPet, shorten } from "./pet-core.js";
+import {
+  dateValue, field, fillBreeds, fillPet, fillSelects, findProblem, firstPhoto, keepDraft, openDraft, openPhotos, readAnimal,
+  setValues, sinceDay, smallPhoto,
+} from "./pet-form.js";
 import { describe, DOWNLOAD_MB, modelReady, readPixels, scoreFrom } from "./photo.js";
-import { sendPet } from "./store.js";
-import { packLook } from "./twin-core.js";
+import { correctPet, prepare, sendPet } from "./rescue.js";
+import { readOne } from "./store.js";
+import { packLook, unpackLook } from "./twin-core.js";
+import { showYours } from "./yours.js";
 
 const form = $("form");
-const field = (name) => form.elements[name];
-const DRAFT = "pet-draft";
-const MAX_AGE_MONTHS = 255; // oldest animal in the training data
-const COMMON_BREEDS = 5;
-const [LONG_SIDE, PHOTO_BYTES] = [640, 60000]; // of the photo that donors see
-const DAY = 86400000;
+const wanted = new URLSearchParams(location.hash.slice(1)).get("pet");
 
 let model;
 let site;
 let photoModel;
+let old = null; // the pet that is being corrected
+let draft = "pet-draft";
 let checked; // the animal in the result
 let turn = 0; // goes up when the form changes, so a slow photo can't overwrite a newer result
+let opening = Promise.resolve(); // until the chosen photos are open
 const looks = new WeakMap(); // what the photo model said about each file
-
-const options = (items) => items.map((item) => new Option(item.name, item.id));
-
-function fillBreeds() {
-  const breeds = site.breeds.filter((b) => b.type === Number(field("Type").value));
-  const common = [...breeds].sort((a, b) => b.n - a.n).slice(0, COMMON_BREEDS);
-  for (const name of ["Breed1", "Breed2"]) {
-    const group = (label, items) => make("optgroup", { label }, ...options(items));
-    field(name).replaceChildren(
-      ...(name === "Breed2" ? [new Option("None", 0)] : []),
-      group("Most common", common),
-      group("All others", breeds.filter((b) => !common.includes(b))),
-    );
-    field(name).selectedIndex = 0;
-  }
-}
-
-function fillSelects() {
-  fillBreeds();
-  field("Color1").replaceChildren(...options(site.colors));
-  for (const name of ["Color2", "Color3"]) {
-    field(name).replaceChildren(new Option("None", 0), ...options(site.colors));
-  }
-  field("State").replaceChildren(...options(site.states));
-  field("State").value = site.states.find((s) => s.name === "Selangor").id;
-}
-
-const firstPhoto = () => [...$("files").files].find((file) => file.type.startsWith("image/"));
-
-function showThumbs() {
-  const images = [...$("files").files].filter((file) => file.type.startsWith("image/"));
-  $("thumbs").replaceChildren(...images.slice(0, 12).map((file) => {
-    const src = URL.createObjectURL(file);
-    return make("img", { alt: "", src, onload: () => URL.revokeObjectURL(src) });
-  }));
-  $("thumbs").hidden = !images.length;
-  return images.length;
-}
-
-// A smaller copy for donors, as base64. Drawing it again also drops hidden data such as the place it was taken.
-const copies = new WeakMap();
-function smallPhoto(file) {
-  if (!copies.has(file)) copies.set(file, makeCopy(file));
-  return copies.get(file);
-}
-
-async function makeCopy(file) {
-  const bitmap = await createImageBitmap(file);
-  for (let size = LONG_SIDE; ; size *= 0.8) {
-    const scale = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
-    const canvas = make("canvas", { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
-    const ctx = canvas.getContext("2d");
-    ctx.imageSmoothingQuality = "high";
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    for (const quality of [0.8, 0.65, 0.5]) {
-      const [, base64] = canvas.toDataURL("image/jpeg", quality).split(",");
-      if (base64.length * 0.75 <= PHOTO_BYTES) return base64;
-    }
-  }
-}
-
-// The form survives a reload and the Back button, with the first photo. It stays in this tab.
-async function keepDraft() {
-  if (!site) return; // while the page still loads, typing must not replace the saved form
-  const values = [...form.elements].filter(({ name, type }) => name && type !== "radio").map(({ name, value }) => [name, value]);
-  const file = firstPhoto();
-  try {
-    const photo = file && await smallPhoto(file).catch(() => null);
-    sessionStorage.setItem(DRAFT, JSON.stringify({ values: [["Type", field("Type").value], ...values], photo }));
-  } catch (error) {
-    console.warn("The form won't survive a reload.", error);
-  }
-}
-
-function setValues(values) {
-  for (const [name, value] of values) {
-    if (!field(name)) continue;
-    field(name).value = value;
-    if (name === "Type") fillBreeds();
-  }
-}
-
-function openDraft() {
-  try {
-    const { values, photo } = JSON.parse(sessionStorage.getItem(DRAFT)) ?? {};
-    if (!values) return;
-    setValues(values);
-    if (!photo) return;
-    const files = new DataTransfer();
-    files.items.add(new File([Uint8Array.from(atob(photo), (c) => c.charCodeAt(0))], "photo.jpg", { type: "image/jpeg" }));
-    $("files").files = files.files;
-    showThumbs();
-  } catch (error) {
-    console.warn("Couldn't bring back the form.", error);
-  }
-}
-
-// Returns [field name, message] for the first problem, or null.
-function findProblem() {
-  const numbers = [
-    ["AgeValue", "Age"], ["Quantity", "Animals in this listing"], ["PhotoAmt", "Photos in the listing"],
-    ["VideoAmt", "Videos in the listing"], ["Fee", "Adoption fee"],
-  ];
-  for (const [name, label] of numbers) {
-    const input = field(name);
-    if (input.validity.valid) continue;
-    const range = input.max ? `from ${input.min} to ${input.max}` : `of ${input.min} or more`;
-    return [name, `${label} needs a whole number ${range}.`];
-  }
-  if (Number(field("AgeValue").value) * Number(field("AgeUnit").value) > MAX_AGE_MONTHS) {
-    return ["AgeValue", "Age must be 21 years or less. Check whether you meant months."];
-  }
-  if (!field("Since").validity.valid || sinceDay() > today()) {
-    return ["Since", "\"Waiting for a home since\" needs a day in the past."];
-  }
-  if (field("Gender").value === "3" && Number(field("Quantity").value) === 1) {
-    return ["Gender", "Mixed group needs more than one animal. Change the sex or the number of animals."];
-  }
-  return null;
-}
-
-const dateValue = (day) => new Date(day * DAY).toISOString().slice(0, 10);
-const sinceDay = () => (field("Since").value ? Date.parse(field("Since").value) / DAY : today());
-
-function readAnimal() {
-  const animal = textFeatures(field("Name").value, field("Description").value);
-  for (const name of model.features) {
-    if (!(name in animal) && name !== "Age") animal[name] = Number(field(name).value);
-  }
-  animal.Age = Number(field("AgeValue").value) * Number(field("AgeUnit").value);
-  return animal;
-}
 
 const who = () => callName({ name: field("Name").value.trim(), animal: checked });
 
@@ -184,15 +57,18 @@ function show(animal, firstDay) {
       make("div", {}, make("strong", { textContent: item.title }), item.detail ? make("p", { textContent: item.detail }) : ""))));
 
   checked = animal;
-  $("send-title").textContent = `3. Let donors feed ${who()}`;
-  $("send-text").textContent = `Donors see the details above${firstPhoto() ? " and the first photo" : ". A photo helps them most, and you can still add one"}. A person looks at each new pet first.`;
-  $("send-button").textContent = "Send to donors";
+  $("send-title").textContent = old ? "3. Send the correction" : `3. Let donors feed ${who()}`;
+  $("send-text").textContent = old?.shown
+    ? "Donors keep seeing the old details until a person has looked at the new ones."
+    : `Donors see the details above${firstPhoto() ? " and the first photo" : ". A photo helps them most, and you can still add one"}. A person looks at each pet first.`;
+  $("send-button").textContent = old ? "Send the correction" : "Send to donors";
   $("send-error").hidden = true;
   $("alone").hidden = true;
   $("empty").hidden = true;
   $("filled").hidden = false;
   $("stale").hidden = true;
   $("send").hidden = false;
+  if (!old) prepare().catch(() => {}); // "Send" tries again
 }
 
 function photoNote(text) {
@@ -203,7 +79,7 @@ function photoNote(text) {
 // Shows the guess from the details first, then again once the photo has been read.
 async function addPhoto(animal, file, before) {
   const mine = ++turn;
-  photoNote(modelReady() ? "Looking at the photo…" : `Looking at the photo. The first time downloads about ${DOWNLOAD_MB} MB…`);
+  if (!looks.has(file)) photoNote(modelReady() ? "Looking at the photo…" : `Looking at the photo. The first time downloads about ${DOWNLOAD_MB} MB…`);
   await new Promise((resolve) => setTimeout(resolve, 50)); // lets the page draw first
   let note;
   try {
@@ -227,7 +103,7 @@ function clearError() {
   form.querySelectorAll("[aria-invalid]").forEach((el) => el.removeAttribute("aria-invalid"));
 }
 
-form.addEventListener("submit", (event) => {
+form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!model) return;
   clearError();
@@ -241,9 +117,11 @@ form.addEventListener("submit", (event) => {
     field(name).focus();
     return;
   }
-  const animal = readAnimal();
+  await opening;
+  const animal = readAnimal(model.features);
+  if (old && field("Description").value === old.story) animal.DescriptionLength = old.animal.DescriptionLength; // the list keeps only its start
   const risk = predictRisk(model, toValues(model, animal));
-  keepDraft(); // the made-up example fires no input event
+  keepDraft(draft); // the made-up example fires no input event
   turn += 1;
   photoNote("");
   show(animal, risk);
@@ -257,7 +135,7 @@ form.addEventListener("input", (event) => {
   if ($("photo-note").textContent.startsWith("Looking")) photoNote("");
   if (event.target.name === "Type") fillBreeds();
   clearError();
-  keepDraft();
+  keepDraft(draft);
   if (!$("filled").hidden) {
     $("stale").hidden = false;
     $("send").hidden = true;
@@ -265,13 +143,21 @@ form.addEventListener("input", (event) => {
 });
 
 $("files").addEventListener("change", () => {
-  field("PhotoAmt").value = showThumbs();
-  keepDraft();
+  opening = openPhotos().then((count) => {
+    field("PhotoAmt").value = count;
+    return keepDraft(draft);
+  });
 });
 
 function sendProblem(text) {
   $("send-error").textContent = text;
   $("send-error").hidden = !text;
+}
+
+function failedText({ status, full }) {
+  if (full) return "100 new pets already wait for a check, so the list takes no more right now. What you filled in stays in this tab. Try again later, or make a page that works only through its link.";
+  if (old) return status === 404 ? "The staff took this pet off the list for good." : "The list couldn't be reached, so your correction isn't there yet. Try again in a moment.";
+  return "The list couldn't be reached, so donors can't see this pet yet. Try again in a moment. You can also make a page that works only through its link.";
 }
 
 $("send").addEventListener("submit", async (event) => {
@@ -293,21 +179,23 @@ $("send").addEventListener("submit", async (event) => {
   sendProblem("");
   $("send-button").disabled = true;
   $("send-button").textContent = "Sending…";
+  const pet = {
+    listing: packListing(model.features, checked),
+    name: checked.HasName ? field("Name").value.trim() : "",
+    story: shorten(field("Description").value),
+    since: sinceDay(),
+    photo,
+    look: looks.has(file) ? packLook(looks.get(file)) : "",
+  };
   try {
-    const id = await sendPet({
-      listing: packListing(model.features, checked),
-      name: checked.HasName ? field("Name").value.trim() : "",
-      story: shorten(field("Description").value),
-      since: sinceDay(),
-      photo,
-      look: looks.has(file) ? packLook(looks.get(file)) : "",
-    });
-    sessionStorage.removeItem(DRAFT);
+    const id = old ? old.id : await sendPet(pet);
+    if (old) await correctPet(id, pet);
+    sessionStorage.removeItem(draft);
     location.href = `feed.html#pet=${id}`;
   } catch (error) {
     console.error(error);
-    sendProblem("The list couldn't be reached, so donors can't see this pet yet. Try again in a moment. You can also make a page that works only through its link.");
-    $("alone").hidden = false;
+    sendProblem(failedText(error));
+    $("alone").hidden = Boolean(old);
     $("send-button").textContent = "Try again";
     $("send-button").disabled = false;
   }
@@ -317,11 +205,11 @@ $("alone").addEventListener("click", () => {
   location.href = `feed.html${encodeLink(model.features, checked, field("Name").value, field("Description").value, sinceDay())}`;
 });
 
-$("sample").addEventListener("click", () => {
+$("sample").addEventListener("click", async () => {
   if (!site) return;
   form.reset();
-  showThumbs();
-  fillSelects();
+  await openPhotos();
+  fillSelects(site);
   setValues(Object.entries({
     Name: "Kopi", AgeValue: 2, AgeUnit: 12, Gender: 1, Color1: 2, Color2: 7,
     Vaccinated: 1, Dewormed: 1, Sterilized: 3, PhotoAmt: 1,
@@ -331,14 +219,42 @@ $("sample").addEventListener("click", () => {
   form.requestSubmit();
 });
 
+// Brings a pet of this device back into the form. A correction that still waits for a check comes first.
+async function startCorrecting(id) {
+  const pet = myPet(id) ? (await readOne(id)).pet : null;
+  const record = pet && { ...pet, ...pet.fix, photo: pet.fix ? pet.fix.photo : pet.photo?.split(",")[1] };
+  const page = record && readPet(record, model.features, site);
+  if (!page) {
+    $("notice").textContent = myPet(id)
+      ? "The staff took this pet off the list for good."
+      : "Only the phone or computer that sent this pet can change it. Open your private link on this one first.";
+    $("notice").hidden = false;
+    return;
+  }
+  const back = ["home", "off"].includes(stateOf(pet));
+  const name = callName(page);
+  old = { ...page, id, shown: pet.shown };
+  draft = `pet-draft-${id}`;
+  document.title = `${back ? "Bring back" : "Correct"} ${name}: Tails Win`;
+  $("title").textContent = back ? `Bring back ${name}` : `Correct ${name}`;
+  $("lead").textContent = `Change what isn't right any more, and send it again. ${back ? "Donors see it again once a person has looked at it." : "A person looks at it before donors do."}`;
+  $("sample").hidden = true;
+  if (!await openDraft(draft)) await fillPet({ ...page, since: record.since, photo: record.photo });
+  if (record.look && firstPhoto() && await smallPhoto(firstPhoto()) === record.photo) looks.set(firstPhoto(), unpackLook(record.look));
+}
+
 $("look").checked = !navigator.connection?.saveData;
 $("look-hint").textContent = `Downloads about ${DOWNLOAD_MB} MB the first time. It runs in your browser.`;
+addEventListener("hashchange", () => location.reload());
 
 try {
   [model, site] = await Promise.all([load("model.json"), load("site-data.json")]);
-  fillSelects();
-  field("Since").max = dateValue(today());
-  openDraft();
+  fillSelects(site);
+  if (wanted) await startCorrecting(wanted);
+  if (!old) {
+    await openDraft(draft);
+    showYours();
+  }
   $("submit").textContent = "See how long it may wait";
   $("submit").disabled = false;
 } catch (error) {

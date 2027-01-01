@@ -26,7 +26,7 @@ export function findTwins(numbers, animals, match) {
 // A pet on the shared list keeps the numbers of its photo as 384 small whole numbers, ten times as big.
 export const packLook = (numbers) =>
   btoa(String.fromCharCode(...Uint8Array.from(numbers, (n) => Math.max(-127, Math.min(127, Math.round(n * 10))))));
-const unpackLook = (look) => Array.from(unpack(look), (n) => n / 10);
+export const unpackLook = (look) => Array.from(unpack(look), (n) => n / 10);
 
 // The pet waiting for a home now that looks most like the photo. Pets with a photo are compared by it. If none is close,
 // it goes by coat colours. coat has those of the closest past listing. pets come from rankAnimals, so ties go to the one

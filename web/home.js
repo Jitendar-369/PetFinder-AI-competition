@@ -1,6 +1,11 @@
-// The moving pictures on the home page. They are drawings, so no real animal appears.
-import { $, load } from "./dom.js";
+// The home page: links for people who come back, and the moving pictures. Those are drawings, so no real animal appears.
+import { myGifts, myPets } from "./device.js";
+import { $, link, listLinks, load } from "./dom.js";
+import { pageOf } from "./monthly.js";
 import { makeStage } from "./stage.js";
+
+listLinks($("monthly"), myGifts().map((gift) => link(gift.feeds, pageOf(gift))));
+listLinks($("mine"), myPets().map(({ id, name }) => link(name || "a pet without a name", `feed.html#pet=${id}`)));
 
 const { animals } = await load("animals.json");
 const pet = (name) => animals.find(({ id }) => id === name);

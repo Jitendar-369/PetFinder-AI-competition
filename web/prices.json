@@ -43,10 +43,14 @@
       "fixed": 0,
       "percent": 1.8
     },
+    "monthly": {
+      "fixed": 1.25,
+      "percent": 2.3
+    },
     "provider": "Billplz Basic (free plan)",
     "published": null,
     "url": "https://main.billplz.com/pricing",
-    "note": "FPX personal banking; Malaysian cards. Undated page, read 2026-12-20. Tax is not mentioned.",
+    "note": "FPX personal banking; Malaysian cards; and for monthly gifts Auto-Deduct, which charges a Malaysian card again each month and needs a separate application. Undated page, read again 2026-12-30. Tax is not mentioned.",
     "alternatives": [
       {
         "provider": "toyyibPay",

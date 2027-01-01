@@ -5,60 +5,126 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // The one account that may show or remove pets. Its password is set in the Firebase console.
-    function staff() {
+    // The main sign-in. Its password is set in the Firebase console, and only it can add and remove staff.
+    function isMain() {
       return request.auth != null && request.auth.token.email == 'staff@example.com';
     }
 
-    // Days are whole numbers since 1970, on Malaysia's calendar, which is 8 hours ahead.
-    function isToday(day) {
-      let now = request.time.toMillis() + 28800000;
-      return day is int && day * 86400000 <= now && now < (day + 1) * 86400000;
+    // Staff may show and remove pets. Firebase looks at the staff list for every step, so whoever is taken off it is out
+    // at once.
+    function staff() {
+      return isMain() || (request.auth != null
+        && get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.on == true);
     }
 
-    // Donors see a pet only after a person has checked it.
-    match /pets/{id} {
-      allow get: if resource == null || resource.data.shown == true || staff();
-      allow list: if resource.data.shown == true || staff();
-      allow create: if isNewPet(id, request.resource.data);
-      allow update: if (staff() && changes(['shown'])) || foundHome(request.resource.data);
-      allow delete: if staff();
+    // An account that isn't on the staff list allows nothing, because anyone can make one.
+    match /staff/{id} {
+      allow read, create, update: if isMain();
+    }
+
+    // Days are whole numbers since 1970, on Malaysia's calendar, which is 8 hours ahead.
+    function isPast(day) {
+      return day is int && day >= 0 && day < 100000 && day * 86400000 <= request.time.toMillis() + 28800000;
+    }
+
+    function isToday(day) {
+      return isPast(day) && !isPast(day + 1);
     }
 
     function changes(names) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(names);
     }
 
-    // Anyone may send a pet, but only hidden, and only with the parts below at a sensible size.
-    function isNewPet(id, pet) {
-      return id.matches('^[a-z2-7]{20}$')
-        && pet.keys().hasOnly(['listing', 'name', 'story', 'since', 'photo', 'look', 'home', 'shown', 'lock'])
-        && pet.size() == 9
-        && pet.shown == false
-        && pet.home == false
-        && pet.listing is string && pet.listing.matches('^[0-9]{1,5}(_[0-9]{1,5}){20}$')
-        && pet.name is string && pet.name.size() <= 80
-        && pet.story is string && pet.story.size() <= 400
-        && pet.since is int && pet.since >= 0 && pet.since * 86400000 <= request.time.toMillis() + 28800000
-        && pet.photo is bytes && pet.photo.size() <= 80000
-        && pet.look is bytes && pet.look.size() <= 384
-        && pet.lock is string && pet.lock.matches('^[0-9a-f]{64}$');
+    // The list has only pets that a person has checked. Whoever knows the 20 random letters of a pet can read that one
+    // earlier, as its rescuer does. The site then shows it to nobody else.
+    match /pets/{id} {
+      allow get: if true;
+      allow list: if resource.data.shown == true || staff();
+      allow create: if isNewId(id) && isNewPet(request.resource.data) && isCounted(id);
+      allow update: if staff() || isFromRescuer(request.resource.data);
+      allow delete: if staff();
     }
 
-    // Only the device that sent a pet has the key that fits its lock.
-    function foundHome(pet) {
-      return resource.data.home == false
-        && pet.home == true
-        && changes(['home', 'key'])
-        && pet.key is string && pet.key.size() == 32
-        && hashing.sha256(pet.key).toHexString().lower() == resource.data.lock;
+    // An id is a small puzzle: its hash has to start with four zeros. Finding one takes about 65,000 tries, a moment for
+    // one pet. A bot has to do that work for every pet it sends.
+    function isNewId(id) {
+      return id.matches('^[a-z2-7]{20}$')
+        && hashing.sha256(id).toHexString().lower().matches('^0{4}.*');
+    }
+
+    // Anyone may send a pet, but only hidden, and only with these parts.
+    function isNewPet(pet) {
+      return pet.keys().hasOnly(['listing', 'name', 'story', 'since', 'photo', 'look', 'home', 'shown', 'check', 'seen', 'lock'])
+        && pet.shown == false
+        && pet.home == false
+        && pet.check == true
+        && isToday(pet.seen)
+        && pet.lock is string && pet.lock.matches('^[0-9a-f]{64}$')
+        && hasDetails(pet);
+    }
+
+    function hasDetails(pet) {
+      return pet.listing is string && pet.listing.matches('^[0-9]{1,5}(_[0-9]{1,5}){20}$')
+        && pet.name is string && pet.name.size() <= 80
+        && pet.story is string && pet.story.size() <= 400
+        && isPast(pet.since)
+        && pet.photo is bytes && pet.photo.size() <= 80000
+        && pet.look is bytes && pet.look.size() <= 384;
+    }
+
+    // At most 100 new pets may wait for a check, so a flood can't fill the list or bury the staff. Each new pet raises the
+    // count by one in the same step. Staff bring it down again.
+    match /counts/new {
+      allow get: if true;
+      allow create, update: if staff() || isOneMore(request.resource.data);
+    }
+
+    function isOneMore(count) {
+      return count.keys().hasOnly(['waiting', 'last'])
+        && count.waiting == (resource == null ? 0 : resource.data.waiting) + 1
+        && count.waiting <= 100
+        && !exists(/databases/$(database)/documents/pets/$(count.last))
+        && existsAfter(/databases/$(database)/documents/pets/$(count.last));
+    }
+
+    function isCounted(id) {
+      return getAfter(/databases/$(database)/documents/counts/new).data.last == id;
+    }
+
+    // Only the rescuer's device knows the text that a lock was made from. That text becomes the new lock, so it works
+    // once, and seeing it doesn't help anyone else.
+    function isFromRescuer(pet) {
+      return pet.lock is string
+        && hashing.sha256(pet.lock).toHexString().lower() == resource.data.lock
+        && (isStillWaiting(pet) || isOffTheList(pet) || isCorrection(pet));
+    }
+
+    function isStillWaiting(pet) {
+      return changes(['lock', 'seen']) && isToday(pet.seen);
+    }
+
+    function isOffTheList(pet) {
+      return changes(['lock', 'home', 'shown', 'check'])
+        && pet.home is bool && pet.shown == false && pet.check == false;
+    }
+
+    // A correction waits in "fix". Donors keep seeing the old details until a person has looked at the new ones.
+    function isCorrection(pet) {
+      return changes(['lock', 'seen', 'home', 'check', 'fix'])
+        && pet.home == false && pet.check == true && isToday(pet.seen)
+        && pet.fix is map && pet.fix.size() == 6 && hasDetails(pet.fix);
     }
 
     // Food is { day, meals, gifts }: how many days of food a pet has from that day on. The made-up pets of the shelter
     // share the counts "dogs" and "cats". Payments are simulated, so a gift can't be proved, only kept to a normal size.
     match /food/{who} {
       allow get: if true; // but not a list of everything
-      allow create, update: if isGift(who, request.resource.data);
+      allow create, update: if isOnList(who) && isGift(who, request.resource.data);
+    }
+
+    function isOnList(who) {
+      return who in ['dogs', 'cats', 'kopi', 'mocha', 'biskut', 'oren', 'awan', 'hitam', 'bella', 'tompok', 'jaguh', 'putih']
+        || (who.size() == 20 && get(/databases/$(database)/documents/pets/$(who)).data.shown == true);
     }
 
     function isGift(who, food) {
@@ -66,14 +132,56 @@ service cloud.firestore {
       let real = who.size() == 20;
       let before = resource == null ? 0 : resource.data.meals - (food.day - resource.data.day);
       let left = before > 0 ? before : 0;
-      return who.matches('^[a-z2-7]{2,20}$')
-        && food.keys().hasOnly(['day', 'meals', 'gifts'])
+      return food.keys().hasOnly(['day', 'meals', 'gifts'])
         && isToday(food.day)
         && food.meals is int && food.meals >= 1 && food.meals <= left + 100
         && (shared || food.meals <= 100)
         && (!real || food.meals >= left)
         && food.gifts is int && food.gifts >= 1
         && food.gifts <= (resource == null ? 0 : resource.data.gifts) + 1;
+    }
+
+    // Donors may leave a first name after a gift. New names wait in a list that only staff can read. Staff move the good
+    // ones to the other list, which everyone can read.
+    match /names/shown {
+      allow get: if true;
+      allow create, update: if staff();
+    }
+
+    match /names/waiting {
+      allow get: if staff();
+      allow create, update: if staff() || isOneMoreName(request.resource.data);
+    }
+
+    // At most 100 names may wait. Sending the same one again changes nothing.
+    function isOneMoreName(names) {
+      let before = resource == null ? [] : resource.data.list;
+      return names.keys().hasOnly(['list'])
+        && (names.list == before
+          || (names.list.size() <= 100
+            && names.list == before.concat([names.list[before.size()]])
+            && isNewName(names.list[before.size()])));
+    }
+
+    // who is the pet, and fed is for how many days. For a gift to many pets, who is one of four words, and fed is how many
+    // pets. until is the last day on which others see the name.
+    function isNewName(entry) {
+      return entry.keys().hasOnly(['id', 'name', 'who', 'fed', 'day', 'until'])
+        && entry.id is string && entry.id.matches('^[a-z2-7]{8}$')
+        && entry.name is string && entry.name.matches("^\\p{L}[\\p{L}\\p{M} '-]{0,29}$")
+        && entry.fed is int && entry.fed >= 1 && entry.fed <= 100
+        && isToday(entry.day)
+        && entry.until is int && entry.until >= entry.day && entry.until < entry.day + 100
+        && (entry.who in ['everyone', 'pets', 'dogs', 'cats']
+          || (isOnList(entry.who) && entry.fed <= entry.until - entry.day + 1));
+    }
+
+    // How often visitors reported a pet. Only staff can read it.
+    match /reports/{id} {
+      allow read, delete: if staff();
+      allow create, update: if exists(/databases/$(database)/documents/pets/$(id))
+        && request.resource.data.keys().hasOnly(['times'])
+        && request.resource.data.times == (resource == null ? 0 : resource.data.times) + 1;
     }
   }
 }

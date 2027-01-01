@@ -28,8 +28,8 @@ export function rankAnimals(list, model, site, food = {}) {
     try {
       const listing = entry.listing ??
         packListing(model.features, { ...entry, ...textFeatures(entry.name, entry.story) });
-      const { id, name, story, since, photo, look, madeUp } = entry;
-      const page = readPet({ listing, id, name, story, since, photo, look, madeUp }, model.features, site);
+      const { id, name, story, since, sent, photo, look, madeUp } = entry;
+      const page = readPet({ listing, id, name, story, since, sent, photo, look, madeUp }, model.features, site);
       if (!page) throw new Error("invalid details");
       if (entry.waited !== undefined) page.waited = entry.waited; // made-up pets have always waited this long
       ranked.push({ page, risk: longWait(model, site.order, page.animal, page.waited), left: daysLeft(food[id], madeUp) });

@@ -1,8 +1,9 @@
 {
-  "note": "Where the shared list lives. The key only says which project a page means. It is not a secret: firestore.rules decides who may do what.",
+  "note": "Where the shared list lives. The key only says which project a page means. It is not a secret: firestore.rules decides who may do what. zeros is how hard it is to find an id for a new pet, as in firestore.rules.",
   "project": "tails-win",
   "key": "AIzaSyDW_Wno8-rRvJTCY15GOnoGBf3y_BovkiE",
   "list": "https://firestore.googleapis.com/v1/",
   "login": "https://identitytoolkit.googleapis.com/v1/",
-  "staff": "staff@example.com"
+  "staff": "staff@example.com",
+  "zeros": 4
 }

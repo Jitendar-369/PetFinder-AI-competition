@@ -26,6 +26,7 @@
 </header>
 
 <main class="home">
+  <p class="welcome" id="monthly" hidden>Every month you feed </p>
   <h2>Who do you want to feed?</h2>
   <ul class="ways">
     <li><a href="browse.html"><canvas id="one" aria-hidden="true"></canvas><strong>Feed one pet</strong><span>Choose a cat or dog. RM20 (about US$5) feeds it for <span id="days">13</span> days.</span></a></li>
@@ -36,6 +37,7 @@
     <div>
       <h2>Do you rescue animals?</h2>
       <p>Add your cat or dog, and donors can pay for its food. You also see how long it may wait for a home, and what to improve in the listing.</p>
+      <p id="mine" hidden>Your pets: </p>
     </div>
     <a class="second button" href="check.html">Add a pet</a>
   </section>
@@ -44,7 +46,10 @@
 <footer>
   <h2>How the AI helps</h2>
   <p>It learned from 14,993 past PetFinder.my listings which animals are likely to wait longest, and puts them first in line for food. In tests on rescuers it had never seen, 62% of the animals it put in the top tenth really did wait over 100 days, against 28% of all animals. It is often wrong about a single animal.</p>
+  <h2>Where the money goes</h2>
+  <p>This is a demo, so no money moves. In a live version, the food money is paid once a week to the shelter or rescuer who looks after the pet. We check who they are first, and they send the receipts. Tails Win keeps nothing.</p>
   <p>This is an independent hackathon project, not a PetFinder.my service.</p>
+  <p>Questions, or something wrong? <a href="https://github.com/Jitendar-369/PetFinder-AI-competition/issues">Ask on GitHub</a>. The code is open there too.</p>
   <p><a href="review.html">For shelter staff: check new pets</a></p>
 </footer>
 <script type="module" src="home.js"></script>

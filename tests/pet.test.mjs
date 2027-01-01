@@ -4,8 +4,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { today } from "../web/food-core.js";
 import {
-  ageText, callName, decodeLink, encodeLink, factsText, packListing, readPet, shorten, waitWords,
+  ageText, callName, decodeLink, encodeLink, factsText, isFresh, packListing, readPet, shorten, waitWords,
 } from "../web/pet-core.js";
+import { foodNews, newsOf, REASONS } from "../web/mine-core.js";
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../web/${name}`, import.meta.url)));
 const { features } = read("model.json");
@@ -29,10 +30,40 @@ test("a pet with wrong details is refused", () => {
   assert.ok(readPet(good, features, site));
   for (const bad of [
     { listing: "" }, { listing: "1_2" }, { listing: listing.replace("307", "99999") }, { listing: listing.replace("307", "-1") },
-    { listing: listing.replace("307", "266") }, { since: 0 }, { since: 1.5 },
+    { listing: listing.replace("307", "266") }, { since: 1.5 },
   ]) assert.equal(readPet({ ...good, ...bad }, features, site), null, JSON.stringify(bad));
   assert.equal(readPet({ ...good, since: today() + 1 }, features, site).waited, 0); // a clock that is a little ahead
   assert.ok([...readPet({ ...good, name: "x".repeat(200), story: "x".repeat(900) }, features, site).story].length <= 400);
+});
+
+test("no pet has waited longer than it has lived", () => {
+  const puppy = packListing(features, { ...dog, Age: 2 });
+  const waited = (since, sent) => readPet({ listing: puppy, since, sent }, features, site).waited;
+  assert.deepEqual([waited(0), waited(today() - 40), waited(0, today() - 30)], [93, 40, 123]); // 3 months, and the days on the list
+});
+
+test("a rescuer reads where a pet stands", () => {
+  const day = 20000;
+  const pet = { home: false, shown: true, check: false, seen: day };
+  const state = (more) => newsOf({ ...pet, ...more }, day).state;
+  assert.deepEqual(
+    [{}, { shown: false, check: true }, { check: true }, { shown: false, why: "photo" }, { shown: false }, { seen: day - 61 },
+      { home: true, shown: false }, { removed: true }].map(state),
+    ["listed", "new", "changed", "returned", "off", "old", "home", "removed"]);
+  assert.deepEqual([{}, { seen: day - 29 }, { seen: day - 30 }, { seen: day - 61 }, { shown: false, seen: day - 61 }].map((more) => newsOf({ ...pet, ...more }, day).ask),
+    [false, false, true, true, false]);
+  assert.deepEqual([isFresh({ seen: day - 60 }, day), isFresh({ seen: day - 61 }, day), isFresh({}, day)], [true, false, true]);
+  assert.ok(newsOf({ ...pet, seen: day - 30 }, day).text.endsWith("after 3 November."));
+  for (const shown of [true, false]) assert.ok(newsOf({ ...pet, shown, why: "photo" }, day).text.includes(REASONS.photo));
+  assert.ok(!newsOf({ ...pet, shown: false, check: true, why: "photo" }, day).text.includes(REASONS.photo)); // corrected since
+});
+
+test("a rescuer reads about new gifts", () => {
+  const food = { day: 20000, meals: 4, gifts: 3 };
+  assert.equal(foodNews(food, 1, 20001), "2 new gifts since your last visit. Has food until 7 October.");
+  assert.equal(foodNews(food, 3, 20000), "Has food until 7 October.");
+  assert.equal(foodNews(food, 0, 20009), "3 gifts so far. No food paid for yet.");
+  assert.equal(foodNews(undefined), "No food paid for yet.");
 });
 
 test("a link holds the same pet, with or without the list", () => {

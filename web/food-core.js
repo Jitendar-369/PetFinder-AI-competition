@@ -2,6 +2,7 @@
 
 export const MIN_GIFT = 5; // in RM
 export const MOST = 100; // a gift feeds up to 100 pets for a day, or one pet for up to 100 days
+export const MONTH = 31; // days that a monthly gift feeds one pet at most, so that no day is missing in a long month
 
 // The made-up pets that only fill the shelter share two counts of meals, one for the dogs and one for the cats.
 export const SHARED = { 1: "dogs", 2: "cats" };
@@ -33,12 +34,25 @@ export function fedBy(amount, prices, method = "fpx") {
   return { fee, net, meals: Math.min(MOST, Math.floor((net * (food.dogs + food.cats)) / food.per_day)) };
 }
 
-// The smallest whole amount that pays for this many meals, however it is paid. No gift pays for more than MOST.
-export function amountFor(meals, prices) {
+// The smallest whole amount that pays for this many meals, with any of these payment methods. No gift pays for more than
+// MOST.
+export function amountFor(meals, prices, methods = ["fpx", "card"]) {
   const wanted = Math.min(MOST, meals);
   let amount = MIN_GIFT;
-  while (["fpx", "card"].some((method) => fedBy(amount, prices, method).meals < wanted)) amount++;
+  while (methods.some((method) => fedBy(amount, prices, method).meals < wanted)) amount++;
   return amount;
+}
+
+// The day of the next payment after this day. A monthly gift is paid on the day of the month when it started, or on the
+// last day of a shorter month.
+export function nextGift(start, day = today()) {
+  const first = new Date(start * DAY);
+  for (let months = 1; ; months++) {
+    const [year, month] = [first.getUTCFullYear(), first.getUTCMonth() + months];
+    const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    const next = Date.UTC(year, month, Math.min(first.getUTCDate(), last)) / DAY;
+    if (next > day) return next;
+  }
 }
 
 // Food is kept as { day, meals }: how many days of it a pet had on that day.

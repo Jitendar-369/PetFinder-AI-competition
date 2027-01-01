@@ -21,20 +21,82 @@
   <section class="result" id="door">
     <form id="enter" class="plain" novalidate>
       <h2>Staff sign-in</h2>
+      <label>E-mail <span class="hint">leave empty for the main password</span> <input id="email" type="email" autocomplete="username"></label>
       <label>Password <input id="password" type="password" autocomplete="current-password"></label>
       <p class="error" id="enter-error" role="alert" hidden></p>
       <button type="submit" class="main" id="enter-button">Open the list</button>
+      <div>
+        <button type="button" class="quiet" id="forgot">Forgot your password?</button>
+        <p id="forgot-news" role="status" hidden></p>
+      </div>
     </form>
     <div class="plain">
       <h2>Just looking?</h2>
-      <p>Try the check with four made-up pets. One of them uses a stolen photo.</p>
+      <p>Try the check with four made-up pets and two donors. One of the pets uses a stolen photo.</p>
       <button type="button" class="second" id="batch" disabled>Loading…</button>
     </div>
   </section>
 
   <section class="result">
-    <h2 id="summary" aria-live="polite">No pets to show yet</h2>
-    <ol id="pages"></ol>
+    <div class="form-head">
+      <h2 id="summary" aria-live="polite">No pets to show yet</h2>
+      <div class="buttons" id="signed-in" hidden>
+        <button type="button" class="quiet" id="reload">Load the list again</button>
+        <button type="button" class="quiet" id="to-names" hidden>Names</button>
+        <button type="button" class="quiet" id="to-staff" hidden>Staff</button>
+        <button type="button" class="quiet" id="leave">Sign out</button>
+      </div>
+    </div>
+    <p class="error" id="problem" role="alert" hidden></p>
+    <div class="stale flood" id="flood" hidden>
+      <p>Many pets are waiting. If someone floods the list, tick everything, take the tick off the real pets, and delete the rest.</p>
+      <div class="buttons">
+        <button type="button" class="second" id="tick-all">Tick all</button>
+        <button type="button" class="second" id="delete-ticked" disabled>Delete the ticked pets</button>
+      </div>
+    </div>
+    <ol class="pages" id="pages"></ol>
+    <details id="names-part" open hidden>
+      <summary>Names of donors (<span id="names-count"></span>)</summary>
+      <div class="team">
+        <p>Donors can leave a first name after a gift. Everyone can read the ones you show, so delete anything rude.</p>
+        <p class="error" id="names-problem" role="alert" hidden></p>
+        <ul class="rows" id="names"></ul>
+        <div class="buttons" id="names-all" hidden>
+          <button type="button" class="second" id="names-show"></button>
+          <button type="button" class="second" id="names-delete"></button>
+        </div>
+        <div class="team" id="named-part" hidden>
+          <h3>Everyone can read these now</h3>
+          <ul class="rows" id="named"></ul>
+        </div>
+      </div>
+    </details>
+    <details id="listed-part" hidden>
+      <summary>On the list (<span id="listed-count"></span>)</summary>
+      <ol class="pages" id="listed"></ol>
+    </details>
+    <details id="rest-part" hidden>
+      <summary>Not on the list (<span id="rest-count"></span>)</summary>
+      <ol class="pages" id="rest"></ol>
+    </details>
+    <details id="staff-part" hidden>
+      <summary>Staff (<span id="staff-count"></span>)</summary>
+      <div class="team">
+        <p>Colleagues can check, show and delete pets and names. Only the main password can add and remove people.</p>
+        <ul class="rows" id="staff"></ul>
+        <p id="staff-news" role="status" hidden></p>
+        <form id="add" class="plain" novalidate>
+          <h3>Add a colleague</h3>
+          <label>Their e-mail <input id="new-email" type="email" autocomplete="off"></label>
+          <div>
+            <label>Their first password <input id="new-password" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="new-note"></label>
+            <p class="note" id="new-note">They can choose their own later, with “Forgot your password?” on this page.</p>
+          </div>
+          <button type="submit" class="second" id="add-button">Add them</button>
+        </form>
+      </div>
+    </details>
   </section>
 </main>
 
@@ -46,7 +108,11 @@
   <p>On edited copies of 1,500 photos, it caught at least 99% that had been resized, compressed or brightened. It caught only about half with a 3% crop on each side, and almost none that were mirrored or cropped more. Two different pictures with plain, smooth backgrounds can match by mistake, so look at both before deciding.</p>
   <p><strong>Stories:</strong> it caught about 94% of copies with a fifth of the words changed. Similar wording is often innocent because rescuers share templates, so it never holds a pet by itself.</p>
   <p>Both tests used past PetFinder.my listings, shared for a Kaggle competition.</p>
-  <p><strong>Also pointed out:</strong> photos in which the AI sees no cat or dog, and stories with a long number, a mail address or a link. Donors should never pay anyone directly.</p>
+  <p><strong>Also pointed out:</strong> photos in which the AI sees no cat or dog, stories with a long number, a mail address or a link, pets that visitors reported, and pets that say they had already waited 90 days. Donors should never pay anyone directly.</p>
+  <h2>What stops a flood</h2>
+  <p>A browser has to solve a small puzzle for each new pet, and the list takes no more than 100 that nobody has checked. Donors see none of them before you do. The names of donors wait for you too, also 100 at most.</p>
+  <h2>Who can sign in</h2>
+  <p>One main password adds and removes colleagues, and each colleague signs in with their own e-mail and password. The list looks up who is on the staff list at every step. So someone who is removed is locked out at once, even with this page still open.</p>
 </footer>
 <script type="module" src="review.js"></script>
 </body>

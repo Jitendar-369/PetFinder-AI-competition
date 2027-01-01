@@ -25,34 +25,57 @@
     <p><strong id="fed-today"></strong> <span id="still"></span></p>
     <progress id="bar" aria-labelledby="fed-today"></progress>
   </div>
+  <section class="monthly" id="monthly" aria-labelledby="monthly-title" hidden>
+    <h2 id="monthly-title"></h2>
+    <p id="monthly-text"></p>
+    <div class="buttons" id="monthly-buttons"></div>
+  </section>
 </header>
 
 <main id="missing" hidden>
   <section class="result">
     <p id="missing-text"></p>
+    <button type="button" class="main again" id="missing-again" hidden>Try again</button>
     <p><a href="browse.html">Choose a pet to feed</a> or <a href="feed.html">feed them all</a></p>
   </section>
 </main>
 
 <main id="page" class="feed" hidden>
+  <p class="stale" id="offline" hidden>The shared list couldn't load, so the pets from rescuers are missing here. <button type="button" class="quiet again">Try again</button></p>
+
   <div class="about" id="about" hidden>
     <section class="result" id="mine" hidden>
+      <p class="note">Your pet. Only you see this box.</p>
       <h2 id="mine-title"></h2>
       <p id="mine-text"></p>
+      <p id="mine-food" class="covers"></p>
       <div class="buttons">
+        <button type="button" class="main" id="mine-still">Yes, still waiting</button>
         <button type="button" class="main" id="mine-share">Share this page</button>
-        <button type="button" class="second" id="home"></button>
+        <a class="second button" id="mine-edit"></a>
+        <button type="button" class="second" id="home">Found a home</button>
       </div>
       <p class="note" id="mine-status" role="status"></p>
-      <h3>How the money reaches you</h3>
-      <p class="note">Nothing is paid out in this demo. In a live version, your ID and your shelter's bank account are checked first. Then the food money comes to that account every week, and you send a photo of the receipt.</p>
+      <details>
+        <summary>More</summary>
+        <div class="more">
+          <button type="button" class="second" id="mine-key">Copy my private link</button>
+          <p class="note">It opens this box on another phone or computer. Whoever has it can change this pet, so don't post it.</p>
+          <button type="button" class="second" id="mine-off">Take it off the list</button>
+          <p class="note">For any other reason than a new home. Donors then don't see it any more.</p>
+          <h3>How the money reaches you</h3>
+          <p class="note">Nothing is paid out in this demo. In a live version, your ID and your shelter's bank account are checked first. Then the food money comes to that account every week, and you send a photo of the receipt.</p>
+        </div>
+      </details>
     </section>
     <section class="result">
-      <img id="photo" alt="" hidden>
+      <div class="photo" id="picture" hidden><img id="photo" alt=""><span class="example" id="example" hidden>Example</span></div>
       <p id="story" class="story"></p>
       <p id="wait"></p>
       <p id="food-now" class="covers"></p>
+      <p id="food-names" class="givers" hidden></p>
       <p class="note" id="source"></p>
+      <button type="button" class="quiet" id="report" hidden>Something wrong with this pet? Report it</button>
     </section>
   </div>
 
@@ -71,6 +94,11 @@
       </div>
       <div class="quick" id="quick"></div>
       <div class="last">
+        <fieldset class="choice" id="often" hidden>
+          <legend class="sr">How often?</legend>
+          <label><input type="radio" name="often" value="once" checked> Once</label>
+          <label><input type="radio" name="often" value="monthly"> Every month</label>
+        </fieldset>
         <button type="submit" class="main big" id="go"></button>
         <label class="typed">Or type an amount in RM <input id="typed" type="number" min="5" step="1" inputmode="numeric" aria-describedby="give-error"></label>
         <fieldset class="choice" id="type" hidden>
@@ -85,7 +113,8 @@
 
     <form id="payment" tabindex="-1" aria-labelledby="payment-title" hidden>
       <h2 id="payment-title"></h2>
-      <fieldset class="choice">
+      <p id="approve" hidden></p>
+      <fieldset class="choice" id="method">
         <legend>Pay with</legend>
         <label><input type="radio" name="method" value="fpx" checked> Online banking (FPX)</label>
         <label><input type="radio" name="method" value="card"> Malaysian card</label>
@@ -99,6 +128,7 @@
         <button type="submit" class="main big" id="pay"></button>
         <button type="button" class="second" id="back">Change amount</button>
       </div>
+      <p class="note">In a live version, the food money is paid once a week to the shelter or rescuer who looks after the pet, and they send the receipt. Tails Win keeps nothing.</p>
       <p class="note">This is a demo, so the payment is pretend. Nobody asks for your card or your bank.</p>
     </form>
 
@@ -115,8 +145,16 @@
       </div>
       <div class="keepsake">
         <canvas id="keepsake" width="1080" height="1080" role="img"></canvas>
-        <label>Your name <span class="hint">Only for this photo. It isn't sent anywhere.</span>
+        <label>Your first name or nickname <span class="hint" id="donor-hint">Only for this photo. It isn't sent anywhere.</span>
           <input id="donor" maxlength="30" autocomplete="given-name"></label>
+        <div class="offer" id="offer" hidden>
+          <div id="offer-ask">
+            <p id="offer-text"></p>
+            <p class="error" id="offer-problem" role="alert" hidden></p>
+            <button type="button" class="second" id="offer-yes">Show my name</button>
+          </div>
+          <p id="offer-news" role="status"></p>
+        </div>
         <div class="buttons">
           <button type="button" class="second" id="save"></button>
           <button type="button" class="second" id="copy">Copy link</button>
@@ -131,12 +169,21 @@
   <section class="result" id="line" hidden>
     <h2>Who eats first?</h2>
     <p id="next"></p>
-    <p class="note">The AI puts pets first that will probably wait longest for a home. Someone has to buy their food for longest. Dogs and cats take turns, and everyone sees the same count. It starts again each day.</p>
+    <p class="note">The AI puts pets first that will probably wait longest for a home. Someone has to buy their food for longest. Dogs and cats take turns, and everyone sees the same count.</p>
     <p><a href="browse.html">Or choose one pet to feed</a></p>
   </section>
 </main>
 
 <footer id="notes" hidden>
+  <h2>Where your money goes</h2>
+  <p>In this demo nobody pays, and nobody is paid. A live version would work like this:</p>
+  <ol>
+    <li>You pay online. The payment company keeps its fee, and Tails Win keeps nothing.</li>
+    <li>The food money waits in a separate account that holds only gifts.</li>
+    <li>Once a week it is paid to the shelter or rescuer who looks after the pet. Before the first time, we check who they are and whose bank account it is.</li>
+    <li>They send a photo of the food receipt. Without it, the next money waits.</li>
+  </ol>
+  <p>If a pet finds a home, the food that is left feeds other pets.</p>
   <h2>Where the numbers come from</h2>
   <p id="food-note"></p>
   <p>A gift here pays for food only. Vet care, staff and rent come on top.</p>
@@ -144,7 +191,8 @@
   <p>A model looks at an animal's age, breed, health and state, and at how long it has waited. In tests on past PetFinder.my listings, 62% of the animals it put in the top tenth really did wait over 100 days, against 28% of all animals. It is often wrong about a single animal.</p>
   <p>A shelter feeds every animal either way. The order only decides whose food is paid for first.</p>
   <h2>What is pretend</h2>
-  <p id="pretend">The payment is. So are the pets that Tails Win made up, and the shelter they live in. They start without food again every day, so everyone can try it.</p>
+  <p id="pretend">The payment is. So are the pets marked "Example" and the shelter they live in. Their photos show other animals (<a href="pets/sources.txt">who took them</a>). They start without food again every day, so everyone can try it.</p>
+  <p>Questions, or something wrong? <a href="https://github.com/Jitendar-369/PetFinder-AI-competition/issues">Ask on GitHub</a>. The code is open there too.</p>
 </footer>
 <script type="module" src="feed.js"></script>
 </body>

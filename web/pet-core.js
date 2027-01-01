@@ -4,7 +4,7 @@ import { today } from "./food-core.js";
 export const STORY_LIMIT = 400;
 const NAME_LIMIT = 80;
 const LONG_WAIT = 90; // days
-const LONGEST = 7300; // a wait of over 20 years is a typing mistake
+export const FRESH = 60; // days that a pet stays on the list after its rescuer last said that it still waits
 
 export function shorten(text, limit = STORY_LIMIT) {
   const characters = [...text.trim()];
@@ -14,11 +14,17 @@ export function shorten(text, limit = STORY_LIMIT) {
   return `${(space > limit / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
+export const isFresh = ({ seen }, day = today()) => seen === undefined || day - seen <= FRESH;
+
+// No animal has waited longer than it has lived. Its age is in whole months, so this allows for one more.
+export const longestWait = (months) => (months + 1) * 31;
+
 // The numbers the model reads, in its order, as one short text.
 export const packListing = (features, animal) => features.map((f) => animal[f]).join("_");
 
-// Anyone can write a link or send a pet, so every value is checked. Returns null if anything is off.
-export function readPet({ listing, name = "", story = "", since = today(), ...rest }, features, site) {
+// Anyone can write a link or send a pet, so every value is checked. Returns null if anything is off. sent is the day a pet
+// came to the list, when it was as old as it says.
+export function readPet({ listing, name = "", story = "", since = today(), sent = today(), ...rest }, features, site) {
   const values = String(listing).split("_");
   if (values.length !== features.length || !values.every((v) => /^\d{1,5}$/.test(v))) return null;
 
@@ -27,10 +33,10 @@ export function readPet({ listing, name = "", story = "", since = today(), ...re
   const state = site.states.find((s) => s.id === animal.State);
   const inRange =
     [1, 2].includes(animal.Type) && animal.Age <= 255 && animal.Quantity >= 1 && animal.Quantity <= 20;
-  if (!inRange || !breed || breed.type !== animal.Type || !state) return null;
+  if (!inRange || !breed || breed.type !== animal.Type || !state || !Number.isInteger(since)) return null;
 
-  const waited = Math.max(0, today() - since); // a clock that is a little off must not hide a pet
-  if (!Number.isInteger(waited) || waited > LONGEST) return null;
+  const start = Math.max(since, sent - longestWait(animal.Age));
+  const waited = Math.max(0, today() - start); // a clock that is a little off must not hide a pet
   return {
     ...rest, animal, waited, breed: breed.name, state: state.name, name: shorten(name, NAME_LIMIT), story: shorten(story),
   };

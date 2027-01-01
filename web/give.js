@@ -1,24 +1,36 @@
 // The gift box on feed.html: drag to choose, pay, and then the thank-you. It doesn't know whom a gift feeds. feed.js says so.
 import { $, make } from "./dom.js";
-import { amountFor, fedBy, MIN_GIFT } from "./food-core.js";
+import { amountFor, dateText, fedBy, MIN_GIFT, nextGift, today } from "./food-core.js";
 import { drawKeepsake, giveAway, SAVE_WORDS } from "./keepsake.js";
 import { makeStage } from "./stage.js";
 
 const CURVE = 1.7; // gives small gifts more room on the slider
 const START = 20; // RM
+const QUICK = [10, 20, 50]; // RM
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
 const sen = (n) => `RM${n.toFixed(2)}`;
 
+// The garden with the pets in it. They follow the pointer with their eyes, and can be patted.
+export function openStage(hosts) {
+  const canvas = $("stage");
+  const stage = makeStage(canvas, { hosts });
+  canvas.addEventListener("pointermove", ({ clientX, clientY }) => stage.look(clientX, clientY));
+  canvas.addEventListener("pointerleave", () => stage.look());
+  canvas.addEventListener("click", ({ clientX, clientY }) => stage.pat(clientX, clientY));
+  return stage;
+}
+
 // hosts are the pets that are always in the picture, for a page about one pet.
-// least() and most() say how many meals a gift may pay for.
-// plan(meals) says what those meals do: { show, line, sentence, detail, button, title, text, photo }.
-// quick() gives the amounts for the buttons, each as [RM, what it feeds].
+// least() and most(often) say how many meals a gift may pay for. often is true for a monthly gift.
+// plan(meals, often) says what those meals do: { show, line, sentence, detail, whom, title, text, medal, photo }.
+// words(meals) is short text for a button, such as "13 days". biggest(often) is the last button: { meals, text }.
 // save(plan) keeps the gift, and resolves to false if it couldn't be kept for everyone.
-export function startGiving({ prices, hosts, least, most, plan, quick, save }) {
+// monthly comes from web/monthly.js. It says whether a monthly gift can start here, and remembers it.
+export function startGiving({ prices, hosts, least, most, plan, words, biggest, save, monthly }) {
   const [give, payment, thanks] = ["give", "payment", "thanks"].map($);
   const drag = $("drag");
-  const stage = makeStage($("stage"), { hosts });
+  const stage = openStage(hosts);
   let [low, high] = [MIN_GIFT, MIN_GIFT];
   let amount = START;
   let now; // what the chosen amount does
@@ -27,7 +39,8 @@ export function startGiving({ prices, hosts, least, most, plan, quick, save }) {
 
   const toAmount = (place) => Math.round(low + (high - low) * (place / 100) ** CURVE);
   const toPlace = (rm) => 100 * ((rm - low) / (high - low || 1)) ** (1 / CURVE);
-  const method = () => payment.elements.method.value;
+  const isMonthly = () => monthly.canStart() && give.elements.often.value === "monthly";
+  const methods = () => (isMonthly() ? ["monthly"] : ["fpx", "card"]);
 
   // Moves the paw, the bubble above it and the filled part of the track.
   function setPaw(place) {
@@ -56,25 +69,28 @@ export function startGiving({ prices, hosts, least, most, plan, quick, save }) {
   }
 
   function refresh() {
-    const { fee, net, meals } = fedBy(amount, prices, method());
-    now = plan(Math.min(meals, most()));
+    const often = isMonthly();
+    const { fee, net, meals } = fedBy(amount, prices, often ? "monthly" : payment.elements.method.value);
+    now = { ...plan(Math.min(meals, most(often)), often), often, fee, net };
     if (now.line) stage.setLine(now.line);
     stage.show(now.show);
     $("stage").setAttribute("aria-label", now.picture);
-    $("feeds").textContent = `RM${amount} ${now.sentence}`;
+    const whole = `${often ? "Every month, " : ""}RM${amount} ${now.sentence}`;
+    $("feeds").textContent = whole;
     const dollars = Math.round((amount / prices.usd.myr_per_usd) * 10) / 10;
-    $("detail").textContent = `${now.detail ? `${now.detail}, ` : ""}about US$${dollars.toFixed(2)}`;
+    $("detail").textContent = `${now.detail ? `${now.detail}, ` : ""}about US$${dollars.toFixed(2)}${often ? " a month" : ""}`;
     $("bubble").textContent = `RM${amount}`;
-    drag.setAttribute("aria-valuetext", `RM${amount} ${now.sentence}`);
+    drag.setAttribute("aria-valuetext", whole);
     for (const button of $("quick").children) button.setAttribute("aria-pressed", Number(button.value) === amount);
-    $("go").textContent = now.button;
-    $("payment-title").textContent = `RM${amount} ${now.sentence}`;
+    $("go").textContent = `Feed ${now.whom}${often ? " every month" : ""}`;
+    $("payment-title").textContent = whole;
+    $("method").hidden = often;
+    $("approve").hidden = !often;
+    $("approve").textContent = `Your card pays RM${amount} today, and again each month. The next time is ${dateText(nextGift(today()))}. You can stop whenever you like.`;
     $("bill-gift").textContent = sen(amount);
     $("bill-fee").textContent = sen(fee);
     $("bill-net").textContent = sen(net);
-    $("pay").textContent = `Pay RM${amount} (pretend)`;
-    now.net = net;
-    now.fee = fee;
+    $("pay").textContent = `Pay RM${amount}${often ? " a month" : ""} (pretend)`;
   }
 
   function choose(rm, { from } = {}) {
@@ -88,12 +104,20 @@ export function startGiving({ prices, hosts, least, most, plan, quick, save }) {
 
   // Sets everything up for whom the gift feeds now. Call it again when that changes.
   function restart() {
-    high = amountFor(most(), prices);
-    low = Math.min(high, amountFor(least(), prices));
+    $("often").hidden = !monthly.canStart();
+    const often = isMonthly();
+    high = amountFor(most(often), prices, methods());
+    low = Math.min(high, amountFor(least(), prices, methods()));
     $("typed").max = high;
     $("drag-row").hidden = high === low;
-    $("quick").replaceChildren(...quick().map(([rm, feeds]) =>
-      make("button", { type: "button", value: rm }, `RM${rm} `, make("small", { textContent: feeds }))));
+    const last = biggest(often);
+    const lastAmount = amountFor(last.meals, prices, methods());
+    const quick = [
+      ...QUICK.filter((rm) => rm < lastAmount).map((rm) => [rm, words(fedBy(rm, prices, methods()[0]).meals)]),
+      [lastAmount, last.text],
+    ];
+    $("quick").replaceChildren(...quick.map(([rm, text]) =>
+      make("button", { type: "button", value: rm }, `RM${rm} `, make("small", { textContent: text }))));
     choose(amount);
   }
 
@@ -113,6 +137,8 @@ export function startGiving({ prices, hosts, least, most, plan, quick, save }) {
     choose(amount + step);
     lookAtPaw();
   });
+  $("often").addEventListener("change", restart);
+  monthly.stopped = () => { if (!give.hidden) restart(); };
   $("quick").addEventListener("click", ({ target }) => {
     const button = target.closest("button");
     if (button) choose(Number(button.value));
@@ -147,13 +173,17 @@ export function startGiving({ prices, hosts, least, most, plan, quick, save }) {
   // Pets get food only after the payment. It is pretend, so it always goes through.
   payment.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const { title, text, medal, net, fee } = now;
+    const { title, text, medal, net, fee, often } = now;
     const money = `No money moved. In a live version, ${sen(net)} of your RM${amount} would buy food, and ${sen(fee)} would pay the payment fee.`;
     $("thanks-title").textContent = title;
-    $("thanks-text").textContent = text;
+    $("thanks-text").textContent = often ? `${text} Your next RM${amount} comes on ${dateText(nextGift(today()))}.` : text;
     $("medal-text").textContent = medal;
     $("money").textContent = money;
     $("status").textContent = "";
+    if (often) {
+      monthly.start(now.whom, amount);
+      give.elements.often.value = "once";
+    }
     showStep(thanks);
     paintKeepsake();
     thanks.focus({ preventScroll: true });
@@ -188,11 +218,6 @@ export function startGiving({ prices, hosts, least, most, plan, quick, save }) {
     showStep(give);
     drag.focus({ preventScroll: true });
   });
-
-  const canvas = $("stage");
-  canvas.addEventListener("pointermove", ({ clientX, clientY }) => stage.look(clientX, clientY));
-  canvas.addEventListener("pointerleave", () => stage.look());
-  canvas.addEventListener("click", ({ clientX, clientY }) => stage.pat(clientX, clientY));
 
   restart();
   return { restart };

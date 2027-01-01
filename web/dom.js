@@ -15,3 +15,9 @@ export function make(tag, props = {}, ...children) {
 }
 
 export const link = (text, href) => make("a", { textContent: text, href });
+
+// Adds links to a line of text, and shows the line if there are any.
+export function listLinks(line, links) {
+  links.forEach((each, i) => line.append(i ? ", " : "", each));
+  line.hidden = !links.length;
+}

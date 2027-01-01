@@ -35,7 +35,9 @@
     <label>State <select id="state"><option value="">All states</option></select></label>
     <button type="button" class="main" id="pick" disabled>Choose one for me</button>
   </form>
+  <p class="stale" id="offline" hidden>The pets that rescuers sent in couldn't load, so only our made-up ones are here. <button type="button" class="quiet" id="again">Try again</button></p>
   <p id="mine" hidden>Your own pets: </p>
+  <p class="givers" id="givers" hidden></p>
   <p class="note" id="count" role="status">Loading…</p>
   <ol id="animals" class="animals"></ol>
 </main>
@@ -45,8 +47,9 @@
   <p>A model looks at an animal's age, breed, health and state, and at how long it has waited. "Probably" on a card means a chance of at least 60%. In tests on past PetFinder.my listings, 62% of the animals it put in the top tenth really did wait over 100 days, against 40% when choosing by age. It is often wrong about a single animal. A better text or more photos can't move a pet back in line.</p>
   <p>"Choose one for me" picks at random among the pets without food. The longer a pet will probably wait, the better its chance.</p>
   <h2>Which pets are here</h2>
-  <p>Ten of them are made up, so that everyone can try this. They start without food again every day. The others come from rescuers, and a person looks at each one before it appears.</p>
+  <p>Ten of them are made-up examples, so that everyone can try this. Their photos show other animals (<a href="pets/sources.txt">who took them</a>), and they start without food again every day. The others come from rescuers, and a person looks at each one before it appears.</p>
   <p>Do you rescue animals? <a href="check.html">Add a cat or dog</a>.</p>
+  <p>Questions, or something wrong? <a href="https://github.com/Jitendar-369/PetFinder-AI-competition/issues">Ask on GitHub</a>. The code is open there too.</p>
 </footer>
 <script type="module" src="browse.js"></script>
 </body>

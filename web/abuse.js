@@ -63,20 +63,15 @@ export function textOverlap(a, b) {
 // money outside the site.
 export const hasContact = (text) => /(?:[0-9][\s.()-]{0,2}){9}|@|https?:|www\.|\bwa\.me/i.test(text.normalize("NFKC"));
 
-// entries: [{ bits, grams, hasPhoto }]. Returns one list of findings per entry.
-export function findReuse(entries) {
-  return entries.map((entry, i) => {
-    const findings = [];
-    entries.forEach((other, j) => {
-      if (i === j) return;
-      if (entry.bits && other.bits && photoDistance(entry.bits, other.bits) <= PHOTO_LIMIT) {
-        findings.push({ kind: "photo", other: j });
-      }
-      const overlap = textOverlap(entry.grams, other.grams);
-      if (overlap >= TEXT_LIMIT) findings.push({ kind: "text", other: j, overlap });
-    });
-    if (!entry.hasPhoto) findings.push({ kind: "no-photo" });
-    else if (!entry.bits) findings.push({ kind: "plain-photo" });
-    return findings;
+// Compares a pet's photo and story with those of all pets. Each has the bits of every photo it had, the newest last and
+// null for a plain one, and the grams of its story.
+export function findReuse(entry, entries) {
+  const bits = entry.bits.at(-1);
+  return entries.filter((other) => other !== entry).flatMap((other) => {
+    const overlap = textOverlap(entry.grams, other.grams);
+    return [
+      ...(bits && other.bits.some((old) => old && photoDistance(bits, old) <= PHOTO_LIMIT) ? [{ kind: "photo", other }] : []),
+      ...(overlap >= TEXT_LIMIT ? [{ kind: "text", other, overlap }] : []),
+    ];
   });
 }

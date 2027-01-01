@@ -19,11 +19,22 @@
 
 <header class="top">
   <p class="brand"><a href="index.html"><img src="coin.svg" alt="" width="40" height="40"> Tails Win</a></p>
-  <h1>Add a cat or dog</h1>
-  <p class="lead">For rescuers. Donors can then pay for its food. You also see how long it may wait for a home, and what to improve in the listing.</p>
+  <h1 id="title">Add a cat or dog</h1>
+  <p class="lead" id="lead">For rescuers. Donors can then pay for its food. You also see how long it may wait for a home, and what to improve in the listing.</p>
+  <p class="stale" id="notice" role="status" hidden></p>
 </header>
 
 <main>
+  <section class="result yours" id="yours" hidden>
+    <h2>Your pets</h2>
+    <ul id="yours-now"></ul>
+    <details id="yours-rest">
+      <summary>Not on the list any more (<span id="yours-count"></span>)</summary>
+      <ul id="yours-over"></ul>
+    </details>
+    <p class="note" id="yours-note" role="status"></p>
+  </section>
+
   <form id="form" novalidate>
     <div class="form-head">
       <h2>1. The pet</h2>
@@ -42,6 +53,7 @@
       <label class="wide">Photos <span class="hint">Donors see the first one</span>
         <input id="files" type="file" accept="image/*" multiple></label>
       <div class="thumbs wide" id="thumbs" hidden></div>
+      <p class="error wide" id="files-note" role="alert" hidden></p>
       <label>Age <input name="AgeValue" type="number" min="0" step="1" inputmode="numeric" required></label>
       <label>Age in <select name="AgeUnit"><option value="1">Months</option><option value="12">Years</option></select></label>
       <label>Main breed <select name="Breed1"></select></label>
@@ -111,11 +123,13 @@
 <footer>
   <h2>What happens to your details</h2>
   <p>Until you press "Send", everything stays in your browser. Then the details, the first 400 characters of the description and a small copy of the first photo are stored in a Google database, so that donors can see them. Hidden information in the photo, such as the place, is removed. Please leave out people's names, phone numbers and addresses. A person looks at every pet before donors see it.</p>
+  <p>There is no account. This browser keeps a key for each pet you send, so only you can correct it or take it off the list. If you clear the browser's data, the key is gone. The private link on the pet's page brings it back, so keep that link somewhere safe.</p>
   <h2>How to read the guess</h2>
   <p>The model learned from 14,993 past PetFinder.my listings shared for a Kaggle competition. It looks for patterns such as age, breed and number of photos. In testing on rescuers it had never seen, 59% of the animals it ranked in the highest-risk fifth did wait over 100 days, compared with 28% overall. It is wrong often enough that it should never decide an animal's care.</p>
   <p>If you add photos, a second model also looks at the first one. In the same test, that raised the share that really waited from 66% to 69% of the animals ranked in the top tenth. It can't say what makes a photo work.</p>
   <p>Always give health details truthfully, even if the guess gets worse. Sterilised animals waited longer in these listings, which doesn't mean sterilising an animal makes it wait.</p>
   <p>This is an independent hackathon project, not a PetFinder.my service.</p>
+  <p>Questions, or something wrong? <a href="https://github.com/Jitendar-369/PetFinder-AI-competition/issues">Ask on GitHub</a>. The code is open there too.</p>
 </footer>
 <script type="module" src="check.js"></script>
 </body>
