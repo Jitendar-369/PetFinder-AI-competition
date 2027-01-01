@@ -8,7 +8,7 @@ import { readFood } from "./store.js";
 
 const MOST_NEW = 100; // new pets that may wait for a check, as in firestore.rules
 const DETAILS = ["listing", "name", "story", "since", "photo", "look"];
-const STATE = ["name", "home", "shown", "check", "seen", "why"];
+const STATE = ["name", "fix.name", "home", "shown", "check", "seen", "why"];
 
 const onlyDetails = (pet) => Object.fromEntries(DETAILS.map((name) => [name, pet[name]]));
 
@@ -59,12 +59,16 @@ export async function correctPet(id, pet) {
   remember({ id, name: pet.name });
 }
 
-// How the pets of this device are doing, with their food. removed means that staff deleted a pet.
+// How the pets of this device are doing, with their food. removed means that staff deleted a pet. A pet that donors don't see
+// has the name that its rescuer sent last.
 export async function readMine() {
   const mine = myPets();
   const ids = mine.map(({ id }) => id);
   const [pets, food] = await Promise.all([findSome("pets", ids, { fields: STATE }), readFood(ids)]);
-  return mine.map((pet) => ({ ...pet, ...(pets.has(pet.id) ? toPet(pets.get(pet.id)) : { removed: true }), food: food[pet.id] }));
+  return mine.map((pet) => {
+    const now = pets.has(pet.id) ? toPet(pets.get(pet.id)) : { removed: true };
+    return { ...pet, ...now, ...(!now.shown && now.fix), food: food[pet.id] };
+  });
 }
 
 // A private link brings the key to another device. Returns false if the key doesn't fit the pet.

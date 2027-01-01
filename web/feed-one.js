@@ -2,9 +2,10 @@
 import { longWait, rankAnimals } from "./browse-core.js";
 import { myNames, myPet } from "./device.js";
 import { $, link, make } from "./dom.js";
+import { photoUrl } from "./firebase.js";
 import { daysLeft, MONTH, MOST, today, untilText } from "./food-core.js";
 import { openStage, startGiving } from "./give.js";
-import { stateOf } from "./mine-core.js";
+import { isOpen, stateOf } from "./mine-core.js";
 import { showMine } from "./mine.js";
 import { petLine, withMine } from "./names-core.js";
 import { makeOffer, showNames } from "./names.js";
@@ -13,7 +14,6 @@ import { takeKey } from "./rescue.js";
 import { readOne, reportPet } from "./store.js";
 
 const FED = ["listed", "changed"]; // donors can feed a pet only while it is on the list
-const SEEN = [...FED, "old", "home"]; // what someone other than its rescuer may see
 
 // Finds the pet in the page's address: a made-up one, one from the list, or an older link that holds the pet itself.
 // Returns null if this visitor can't see such a pet.
@@ -34,19 +34,22 @@ export async function findPet(params, { model, site, shared, everyone }) {
     history.replaceState(null, "", `#pet=${id}`);
   }
   const state = stateOf(pet);
-  if (!myPet(id) && !SEEN.includes(state)) return null;
+  const open = isOpen(pet);
+  if (!myPet(id) && !open) return null;
   Object.assign(shared.food, food);
-  const [found] = rankAnimals([pet], model, site, shared.food);
-  return found && { ...found, state, pet, place: place + 1 };
+  // As long as nobody else can see the pet, its rescuer reads the details as they last sent them.
+  const latest = open || !pet.fix ? pet : { ...pet, ...pet.fix, photo: photoUrl(pet.fix.photo) };
+  const [found] = rankAnimals([latest], model, site, shared.food);
+  return found && { ...found, state, open, pet, place: place + 1 };
 }
 
-const sourceText = ({ page: { animal, id, madeUp }, state }, who) => {
+const sourceText = ({ page: { animal, id, madeUp }, open }, who) => {
   if (madeUp) {
     const other = animal.Quantity > 1 ? `other ${speciesOf(animal)}s` : `another ${speciesOf(animal)}`;
     return `${who} is a made-up example, and the photo shows ${other}. So that everyone can try this, the demo empties its bowl again every night.`;
   }
   if (!id) return "These details come from the link you opened. Nobody has checked them, and a gift here isn't counted.";
-  return SEEN.includes(state)
+  return open
     ? "A rescuer sent in these details, and a person looked at them first. In a live version, the rescuer would be checked too before any money is paid out."
     : "You sent in these details. A person looks at them before donors do.";
 };

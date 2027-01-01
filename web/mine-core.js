@@ -20,6 +20,10 @@ export function stateOf(pet, day = today()) {
   return pet.check ? "changed" : "listed";
 }
 
+// Whether others may see a pet. Only staff can show one. They leave a print when they do, and a reason when they send a pet
+// back. So if its rescuer says that it found a home, others can read that only if the last word of the staff was yes.
+export const isOpen = (pet) => Boolean(pet.shown || (pet.home && pet.print !== undefined && !pet.why));
+
 const WORDS = {
   new: ["Waiting for a check", "A person looks at every new pet before donors see it. Come back later to see how it went."],
   listed: ["On the list", "Donors can see this pet and pay for its food."],

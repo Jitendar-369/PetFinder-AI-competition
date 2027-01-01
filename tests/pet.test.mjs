@@ -6,7 +6,7 @@ import { today } from "../web/food-core.js";
 import {
   ageText, callName, decodeLink, encodeLink, factsText, isFresh, packListing, readPet, shorten, waitWords,
 } from "../web/pet-core.js";
-import { foodNews, newsOf, REASONS } from "../web/mine-core.js";
+import { foodNews, isOpen, newsOf, REASONS } from "../web/mine-core.js";
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../web/${name}`, import.meta.url)));
 const { features } = read("model.json");
@@ -56,6 +56,16 @@ test("a rescuer reads where a pet stands", () => {
   assert.ok(newsOf({ ...pet, seen: day - 30 }, day).text.endsWith("after 3 November."));
   for (const shown of [true, false]) assert.ok(newsOf({ ...pet, shown, why: "photo" }, day).text.includes(REASONS.photo));
   assert.ok(!newsOf({ ...pet, shown: false, check: true, why: "photo" }, day).text.includes(REASONS.photo)); // corrected since
+});
+
+test("others see a pet only after a check, also when it has found a home", () => {
+  const pet = { home: false, shown: false, check: true };
+  const home = { home: true, check: false };
+  assert.deepEqual(
+    [{}, home, { print: "00" }, { ...home, print: "00", why: "contact" }].map((more) => isOpen({ ...pet, ...more })), [false, false, false, false]);
+  assert.deepEqual( // a pet without a photo has an empty print
+    [{ shown: true }, { shown: true, why: "photo" }, { ...home, print: "00" }, { ...home, print: "" }].map((more) => isOpen({ ...pet, ...more })),
+    [true, true, true, true]);
 });
 
 test("a rescuer reads about new gifts", () => {
